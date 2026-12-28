@@ -1148,12 +1148,12 @@
       const A = S.Arbitre.SCENES[nom], pt = { ecran: [OW / 2, OH / 2, true] }; let siffle = false;
       ref.vis = lines.vis = false; ball.vis = false; hideProps(); streak(.26, nom === 'horsjeu' ? .1 : Math.PI - .1, { n: 26 });
       await cx.T(A.duree * DUR, (e, k) => {
-        const t = k * A.duree, f = arbitre.montrer(nom, t, insets, shake > .01 ? Math.sin(clock * 71) * shake * 22 : 0); if (f) pt.ecran = [f.foyer[0], f.foyer[1], true];
+        const t = k * A.duree, f = arbitre.montrer(nom, RM ? A.tSignal + .2 : t, insets, shake > .01 ? Math.sin(clock * 71) * shake * 22 : 0); if (f) pt.ecran = [f.foyer[0], f.foyer[1], true];
         if (!siffle && t >= A.tSignal) { siffle = true; cue(A.repere); radial(() => pt, .55, { inner: .20, ink: true, n: 76 }); flash(.5, .14, teinte); bump(.28); if (nom === 'faute' || nom === 'fin') addFx({ k: 'eclairs', at: () => pt, d: .5 }); }
       });
       arbitre.cacher(); ball.vis = true;
     }
-    const arbitrePret = nom => arbitre && !RM && arbitre.pret(nom);
+    const arbitrePret = nom => arbitre && arbitre.pret(nom);
     async function doWhistle(cx, n) {
       const b = cellPos(bcell), x = clamp(b.x, -W / 2 + 3, W / 2 - 3), z = clamp(b.z, -L / 2 + 6, L / 2 - 6), s = view0 ? -1 : 1; cine(x, z, 9); ball.vis = false; actor(ref); ref.x = x; ref.z = z; ref.yaw = s > 0 ? .15 : Math.PI + .15; setPose(ref, runPose(0));
       setCam(t => ({ p: v3(x + s * (1.0 - t * .3), 1.35 + t * .1, z + s * (3.5 - t * .35)), t: v3(x + s * .05, 1.72, z), hf: 36, vf: 40, roll: -6 }), .16);
@@ -1264,7 +1264,7 @@
     /* ---- décor du menu : une passe à cinq dans le rond central ---- */
     let rondo = 0, rt = 0; const RON = [];
     function menuStart() {
-      hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; tuft.visible = true; tuft.position.set(0, 0, 0); focus.set(0, 0, 0); focusR = 11;
+      if (arbitre) arbitre.cacher(); hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; tuft.visible = true; tuft.position.set(0, 0, 0); focus.set(0, 0, 0); focusR = 11;
       RON.length = 0;[teams[0][0], teams[1][0], teams[0][1], teams[1][1], teams[0][2]].forEach((c, i) => { const a = i / 5 * TAU; actor(c, loopOf(idlePose)); c.air = false; c.y = 0; c.x = Math.sin(a) * 4.6; c.z = Math.cos(a) * 4.6; c.yaw = a + Math.PI; RON.push(c); });
       teams[1][2].vis = keepers[0].vis = keepers[1].vis = false; rondo = 0; rt = 0; setCam(null, 0);
     }

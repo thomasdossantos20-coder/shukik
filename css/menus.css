@@ -22,7 +22,7 @@
 .morceau i { font: 500 13px/1 var(--f-texte); color: var(--gris); white-space: nowrap; }
 .morceau.part { transform: translateX(-110%); opacity: 0; }
 @media (max-width: 759px) { /* sur téléphone : par-dessus le titre, jamais sur un bouton */
-  .morceau { left: calc(var(--sal) + 60px); bottom: auto; top: calc(var(--sat) + 9px); height: 46px; max-width: calc(100vw - 206px); pointer-events: none; padding: 0 16px 1px 12px; }
+  .morceau { left: calc(var(--sal) + 60px); bottom: auto; top: calc(var(--sat) + 9px); height: 46px; min-width: 152px; max-width: calc(100vw - 206px); pointer-events: none; padding: 0 16px 1px 12px; }
   .morceau i { display: none; }
 }
 @media (max-width: 359px) { .jou-tete { gap: 8px; } .jou-tete h1 { font-size: 25px; white-space: nowrap; padding: 9px 12px 10px; } .sons .rond { width: 40px; } }

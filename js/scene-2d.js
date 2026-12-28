@@ -77,9 +77,9 @@
     // l'arbitre dessiné, le même qu'en 3D ; sans image, le bandeau suffit
     const arbitre = S.Arbitre ? S.Arbitre.creer(el) : null;
     async function arbitrer(nom, repere, txt, d, c, ink) {
-      if (!arbitre || RM || !arbitre.pret(nom)) { cue(repere); return ban(txt, d, c, ink); }
+      if (!arbitre || !arbitre.pret(nom)) { cue(repere); return ban(txt, d, c, ink); }
       const A = S.Arbitre.SCENES[nom]; let fait = false;
-      await T(A.duree, k => { const t = k * A.duree; arbitre.montrer(nom, t, ins); if (!fait && t >= A.tSignal) { fait = true; cue(repere); from.flash = .8; } });
+      await T(A.duree, k => { const t = k * A.duree; arbitre.montrer(nom, RM ? A.tSignal + .2 : t, ins); if (!fait && t >= A.tSignal) { fait = true; cue(repere); from.flash = .8; } });
       arbitre.cacher();
     }
     const E = {
@@ -115,7 +115,7 @@
     const abort = () => { gen++; const q = queue; queue = []; const t = tweens; tweens = []; if (busy) busy.fin(); t.forEach(w => { w.r = null; }); q.forEach(i => i.res()); from.ban = from.dice = null; from.zone = -1; from.flash = 0; shot = false; if (arbitre) arbitre.cacher(); };
     return {
       kind: '2d', el: el,
-      setMode(m) { if (m === 'off' && busy) flush(); mode = m; if (m === 'off') { if (raf) cancelAnimationFrame(raf); raf = 0; } else { draw(); start(); } },
+      setMode(m) { if (m === 'off' && busy) flush(); if (m !== 'match' && arbitre) arbitre.cacher(); mode = m; if (m === 'off') { if (raf) cancelAnimationFrame(raf); raf = 0; } else { draw(); start(); } },
       reset(b) { abort(); targets = []; cb = null; cell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; place(); snap = true; if (mode !== 'off') draw(); },
       setView(p) { view = p ? 1 : 0; if (RM || asleep()) vk = view; return new Promise(r => setTimeout(r, 200)); },
       setInsets(i) { ins = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; },

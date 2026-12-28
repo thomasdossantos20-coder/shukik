@@ -859,6 +859,7 @@
     scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesurer(m));
+    if (S.Arbitre) setTimeout(() => { if (m === cur) S.Arbitre.prechargerTout(); }, 1200); // après l'ouverture du match, pour ne rien ralentir
     derouler(m, m.g.start());
   }
 

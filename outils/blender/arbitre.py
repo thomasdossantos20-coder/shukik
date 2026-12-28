@@ -77,7 +77,7 @@ class Pantin:
         for k, sg in (('.G', 1), ('.D', -1)):
             a = p['bras' + k]; c = 'clav' + k; P_[c] = pos(c); T = R['torse']
             but = V(*a['poignet']); but = P_['torse'] + T @ (but - B['torse'][1]) if a.get('local', True) else but
-            if a.get('tete'): but = P_['tete'] + R['tete'] @ (V(*a['tete']) - B['tete'][1])
+            if 'tete' in a: but = but + (P_['tete'] + R['tete'] @ (V(*a['tete']) - B['tete'][1]) - but) * a.get('kt', 1)
             leve = np.clip((but[2] - 1.35) / .5, 0, 1); R[c] = T @ rot((0, 1, 0), -sg * (a.get('epaule', 0) + 24 * leve))
             br, av, ma = 'bras' + k, 'avb' + k, 'main' + k; P_[br] = pos(br); S_ = P_[br]
             l1 = np.linalg.norm(B[av][1] - B[br][1]); l2 = np.linalg.norm(B[ma][1] - B[av][1]); d = but - S_; L = min(np.linalg.norm(d), (l1 + l2) * .9985); u = unit(d)
@@ -106,22 +106,22 @@ def toile(nom, base, ombre, encre, bord, larg=.014, clair=None):
     a = t.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'bord'; k = _math(t, 'LESS_THAN', a.outputs['Fac'], larg); pl = t.nodes.new('ShaderNodeAttribute'); pl.attribute_name = 'plis'
     c = _melange(t, _math(t, 'GREATER_THAN', l2, .44), ombre, base); c = _melange(t, _math(t, 'GREATER_THAN', l, .02), _melange(t, .5, encre, ombre), c)
     if clair: c = _melange(t, _math(t, 'GREATER_THAN', l2, .97), c, clair)
-    tr = _math(t, 'GREATER_THAN', _math(t, 'ADD', pl.outputs['Fac'], _math(t, 'MULTIPLY', _math(t, 'SUBTRACT', _bruit(t, (55, 55, 55)), .5), .9)), 1.0)
+    tr = _math(t, 'GREATER_THAN', _math(t, 'ADD', pl.outputs['Fac'], _math(t, 'MULTIPLY', _math(t, 'SUBTRACT', _bruit(t, (55, 55, 55)), .5), .3)), 2.0)
     c = _melange(t, tr, c, clair or encre); B = _melange(t, _math(t, 'GREATER_THAN', l2, .55), lin(bord[1]), lin(bord[0])); _sortie(t, _melange(t, k, c, B)); return m
 
 
 class Arbitre:
     def __init__(s, tenue='jaune'):
-        R_ = s.R = random.Random(5); C = s.C = visage(Corps('m', 2), dict(menton=.17, nez=.26)); cfg = s.cfg = dict(genre='m', peau='doree', teinte='noir', yeux='brun', coupe='arbitre' if tenue == 'jaune' else 'pics', froncer=1.15)
+        s.jaune = tenue == 'jaune'; R_ = s.R = random.Random(5); C = s.C = visage(Corps('m', 2), dict(menton=.17, nez=.26, oeil=1.08)); cfg = s.cfg = dict(genre='m', peau='doree', teinte='noir', yeux='brun', coupe='arbitre' if tenue == 'jaune' else 'pics', froncer=1.5)
         s.noms, s.W = poids(C); s.B = squelette(C.co); s.P = Pantin(s.B); s.objets = []
         mt = s.m = AV.matieres(dict(cfg, coupe='pics'), 0)
         noir = ('#1b1c22', '#0a0a0e')
         if tenue == 'jaune': haut = toile('haut', lin('#f7c60e'), lin('#c07d05'), lin('#1d1002'), noir)
-        else: haut = toile('haut', lin('#26272e'), lin('#111116'), lin('#020203'), ('#3a3b44', '#1b1c22'), .006, lin('#8b8d9b'))
+        else: haut = toile('haut', lin('#26272e'), lin('#111116'), lin('#020203'), ('#3a3b44', '#1b1c22'), .006)
         bas = toile('bas', lin('#26272e'), lin('#111116'), lin('#020203'), ('#26272e', '#111116'), -1, lin('#6d6f7c')); s.noir = cel('noir', lin('#2b2c33'), lin('#0c0c10'), s1=.45, bruit=.15, lisere=lin('#8a8c98'), vers=(-1, .3, .5), seuil=.35)
         n0 = set(bpy.context.scene.collection.objects); corps = objet('peau', C.co, C.faces, mt['peau'])
         a = corps.data.attributes.new('cou', 'FLOAT', 'POINT'); a.data.foreach_set('value', ((C.co[:, 2] < C.ze - .112) & (C.co[:, 2] > 1.36) & (abs(C.co[:, 0]) < .1)).astype(float)); encrer(corps, .0021)
-        regard(C, Dessin(C), cfg, mt); K = Crane(C.co, C.faces, C.ze); AV.coiffer(dict(cfg, coupe='pics'), C, K, C.co, C.faces, R_, mt)
+        regard(C, Dessin(C), cfg, mt); K = Crane(C.co, C.faces, C.ze); AV.coiffer(dict(cfg, coupe='arbitre'), C, K, C.co, C.faces, R_, mt)
         if tenue == 'jaune': # micro-casque de la carte Faute
             T = Meches(); z = C.ze; T.meche([Vector((-.079, -.022, z - .030)), Vector((-.078, -.050, z - .058)), Vector((-.066, -.092, z - .080)), Vector((-.050, -.126, z - .084))], .0026, .5, 1, 6, lambda t: 1); a_, b_ = sphere((-.047, -.131, z - .084), .0072, 10, 8); encrer(objet('micro', a_, b_, s.noir), .001); encrer(objet('casque', T.V, T.F, s.noir), .001)
         grandir_tete(C, 1.13)
@@ -139,7 +139,7 @@ class Arbitre:
 
     def piece(s, nom, ok, bord, ep, lis, mat, plis=None, extra=None, encre=.0030):
         co, faces = s.C.co, s.C.faces; F = [f for f in faces if all(ok[i] for i in f)]; ids = np.array(sorted({i for f in F for i in f})); m = -np.ones(len(co), int); m[ids] = np.arange(len(ids)); F = [tuple(int(m[i]) for i in f) for f in F]
-        N = normales(co, faces)[ids]; adj = adjacence(len(ids), F); p = lissage(co[ids] + N * ep, adj, .6, lis) + N * ep * .5
+        N = normales(co, faces)[ids]; adj = adjacence(len(ids), F); mq = .06 + .94 * lisse(.0, .055, bord[ids]) if bord[ids].min() < .02 else None; p = lissage(co[ids] + N * ep, adj, .6, lis, mq) + N * ep * .5
         if extra is not None: p = extra(p, co[ids])
         pl = np.zeros(len(p)) if plis is None else plis(p); p = p - normales(p, F) * (pl * .009)[:, None]; p = lissage(p, adj, .4, 2)
         w = lissage_w(s.W[ids], adj, 6); o = objet(nom, p, F, mat)
@@ -183,6 +183,23 @@ class Arbitre:
         # poche de poitrine
         _, p, Fh, w = s.haut; bh = BVHTree.FromPolygons([tuple(v) for v in p], Fh); D = Dessin.__new__(Dessin); D.b = bh; D.ze = 0; D.dernier = -.12
         for nom, pts, e, m, r in (('poche', [(.052, 1.268), (.112, 1.272)], [.013, .013], s.noir, .0026), ('poche1', [(.053, 1.262), (.054, 1.195), (.083, 1.183), (.112, 1.198), (.111, 1.266)], [.0022] * 5, s.m['trait'], .0022)): s.ajouter(D.ruban(nom, pts, e, m, r, 30), 'torse')
+        # plis tracés à l'encre, comme sur la carte : ils partent des aisselles, des épaules et de la ceinture
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(p)); [kd.insert(q, i) for i, q in enumerate(p)]; kd.balance(); Rr = random.Random(8); clair = cel('plicl', lin('#77798a'), lin('#4a4c58'), s1=.4, bruit=.1)
+        def pli(pts, e, m, D=D, kd=kd, w=w, r=.0016):
+            o = D.ruban('pli', pts, e, m, r, 18); v = np.array([q.co for q in o.data.vertices]); s.objets.append((o, v, np.array([w[kd.find(Vector(q))[1]] for q in v])))
+        encre = s.m['trait'] if s.jaune else clair
+        for sg in (-1, 1):
+            for i in range(13): # aisselle
+                a = math.radians(-100 + i * 21 + Rr.uniform(-7, 7)); r0 = Rr.uniform(.018, .040); L = Rr.uniform(.035, .105); c = V(sg * .176, 1.262); d = V(-sg * math.cos(a), math.sin(a)); n = V(-d[1], d[0]) * Rr.uniform(-.012, .012); e = Rr.uniform(.0024, .0042)
+                pli([c + d * r0, c + d * (r0 + L * .5) + n, c + d * (r0 + L)], [e, e * .7, .0002], encre)
+            for i in range(6): # couture et manche
+                z0 = 1.375 - i * .018; pli([V(sg * (.150 + i * .004), z0), V(sg * (.172 + i * .004), z0 - .010), V(sg * (.196 + i * .005), z0 - .034 - Rr.uniform(0, .012))], [.0003, .0026, .0002], encre)
+        for X in (-.150, -.138, -.112, -.104, -.071, -.022, -.012, .031, .066, .075, .112, .129, .137): # ceinture
+            L = Rr.uniform(.02, .06) * (2.0 if Rr.random() < .3 else 1); k = Rr.uniform(.01, .05) * (1 if X < 0 else -1); e = Rr.uniform(.0022, .0052); pli([V(X, .950), V(X + k * .3, .950 + L * .5), V(X + k, .950 + L)], [e, e * .6, .0002], encre)
+        for a, b_, c in ((V(-.12, 1.02), V(-.04, 1.06), V(.03, 1.13)), (V(.13, 1.04), V(.07, 1.09), V(.03, 1.17)), (V(-.13, 1.12), V(-.08, 1.13), V(-.03, 1.17))): pli([a, b_, c], [.0030, .0024, .0002], encre)
+        _, ps, Fs, ws = s.short; D2 = Dessin.__new__(Dessin); D2.b = BVHTree.FromPolygons([tuple(v) for v in ps], Fs); D2.ze = 0; D2.dernier = -.1; k2 = KDTree(len(ps)); [k2.insert(q, i) for i, q in enumerate(ps)]; k2.balance()
+        for X in (-.158, -.149, -.121, -.098, -.092, -.055, -.018, .014, .043, .081, .089, .118, .147, .156): L = Rr.choice((.03, .05, .07, .20)); pli([V(X, .925), V(X * 1.05 + Rr.uniform(-.008, .008), .925 - L * .5), V(X * 1.12, .925 - L)], [.0020, .0016, .0002], clair, D2, k2, ws)
         # sifflet, carton, drapeau : portés par la main droite ou la bouche
         met = cel('metal', lin('#c9ced6'), lin('#6d7480'), lin('#23262d'), s1=.45, s2=.05, bruit=.1, clair=lin('#ffffff'), s3=.9)
         VV, F = sphere((0, 0, 0), .0125, 16, 10); VV = [Vector((v.x * .72, v.y, v.z)) for v in VV]; o1 = objet('sifflet', VV, F, met); T = Meches(); T.meche([Vector((0, .002, .009)), Vector((0, .018, .0085)), Vector((0, .034, .0080))], .0068, .5, .55, 6, lambda t: 1); o2 = objet('bec', T.V, T.F, met); s.sifflet = [encrer(o1, .0011), encrer(o2, .0011)]
@@ -190,8 +207,14 @@ class Arbitre:
             for v in q.data.vertices: v.co = v.co * 1.25
         s.carton = {}
         for k, c in (('jaune', '#ffd800'), ('rouge', '#f0101c')):
-            g = [(-.034, -.001, -.047), (.034, -.001, -.047), (.034, -.001, .047), (-.034, -.001, .047), (-.034, .001, -.047), (.034, .001, -.047), (.034, .001, .047), (-.034, .001, .047)]; o = objet('carton-' + k, g, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], plat('c' + k, lin(c)), False); s.carton[k] = encrer(o, .0026)
-        s.libres = {o.name: np.array([v.co for v in o.data.vertices]) for o in s.sifflet + list(s.carton.values())}
+            g = [(-.045, -.001, -.062), (.045, -.001, -.062), (.045, -.001, .062), (-.045, -.001, .062), (-.045, .001, -.062), (.045, .001, -.062), (.045, .001, .062), (-.045, .001, .062)]; o = objet('carton-' + k, g, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], plat('c' + k, lin(c)), False); s.carton[k] = encrer(o, .0026)
+        # drapeau du juge de touche : quartiers rouges et jaunes
+        T = Meches(); T.meche([Vector((0, 0, -.06)), Vector((0, 0, .44))], .0085, .5, 1, 8, lambda t: 1); s.hampe = encrer(objet('hampe', T.V, T.F, s.noir), .0018)
+        s.nx, s.nz = 18, 12; VV = [(0, 0, 0)] * ((s.nx + 1) * (s.nz + 1)); F = [(j * (s.nx + 1) + i, j * (s.nx + 1) + i + 1, (j + 1) * (s.nx + 1) + i + 1, (j + 1) * (s.nx + 1) + i) for j in range(s.nz) for i in range(s.nx)]
+        s.voile = objet('voile', VV, F, plat('vr', lin('#e8131d'))); s.voile.data.materials.append(plat('vj', lin('#ffd51f')))
+        for k, f in enumerate(s.voile.data.polygons): i, j = k % s.nx, k // s.nx; f.material_index = int((i < s.nx // 2) != (j < s.nz // 2))
+        encrer(s.voile, .0030); s.voile.modifiers['encre'].offset = 0
+        s.libres = {o.name: np.array([v.co for v in o.data.vertices]) for o in s.sifflet + list(s.carton.values()) + [s.hampe]}
 
     def placer(s, o, M, visible=True):
         o.hide_render = not visible
@@ -208,8 +231,20 @@ class Arbitre:
         if ou == 'bouche': c = P_['tete'] + R['tete'] @ (V(.0, -.026, -.0) + V(0, -.150 * 1.13, s.ze - .0745 * 1.13) - V(0, 0, 0) - s.B['tete'][1]); M = (R['tete'] @ rot((1, 0, 0), 6), c)
         elif ou: k = '.D'; c = P_['index1' + k] * .5 + P_['pouce2' + k] * .5; M = (R['main' + k], c)
         for o in s.sifflet: s.placer(o, M if ou else None, bool(ou))
-        k = '.D'; d, n = s.P.repos[k]; H = R['main' + k]; dm, nm = H @ d, H @ n; ct = P_['index1' + k] * .5 + P_['majeur1' + k] * .5 + dm * .040 + nm * .012
+        k = '.D'; d, n = s.P.repos[k]; H = R['main' + k]; dm, nm = H @ d, H @ n; ct = P_['index1' + k] * .5 + P_['majeur1' + k] * .5 + dm * .050 + nm * .060
         for kk, o in s.carton.items(): z_ = unit(dm + V(*p.get('carton_haut', (0, 0, .6)))); f_ = V(0, -1, 0) + V(*p.get('carton_face', (0, 0, 0))); f_ = unit(f_ - z_ * f_.dot(z_)); s.placer(o, (np.stack([np.cross(-f_, z_), -f_, z_], 1), ct), p.get('carton') == kk)
+
+
+    def drapeau(s, p):
+        q = p.get('drapeau'); s.placer(s.hampe, None, False) if q is None else None; s.voile.hide_render = q is None
+        if q is None: return
+        H = s.Rg['main.D']; d, n = s.P.repos['.D']; c = s.Pg['index1.D'] * .5 + s.Pg['auric1.D'] * .5 + (H @ n) * .004; ax = unit(V(*q['axe'])); u = unit(np.cross(ax, V(0, 1, 0))); s.placer(s.hampe, (np.stack([u, np.cross(ax, u), ax], 1), c))
+        ph = q['phase'] * math.tau; lar, hau = .30, .25; ch = unit(V(*q['chute'])); v = []
+        for j in range(s.nz + 1):
+            for i in range(s.nx + 1):
+                a, b = i / s.nx, j / s.nz; w = math.sin(ph - a * 5.2 + b * 1.1) * .040 * a ** .8
+                v.append(c + ax * (.43 - b * hau + .02 * a * math.sin(ph - a * 4)) + ch * lar * a * (1 - .05 * math.cos(ph)) + unit(np.cross(ax, ch)) * w)
+        s.voile.data.vertices.foreach_set('co', np.array(v).ravel()); s.voile.data.update()
 
 
 def lissage_w(w, adj, n):
@@ -222,17 +257,48 @@ def lissage_w(w, adj, n):
 POING = dict(tous=(78, 95, 55), pouce=(30, 35, 40)); TENDU = dict(tous=(8, 8, 5), pouce=(20, 10, 5)); MOU = dict(tous=(28, 32, 20), pouce=(15, 15, 10)); DOIGT = dict(tous=(80, 95, 55), index=(4, 3, 2), pouce=(32, 40, 40)); PINCE = dict(index=(55, 70, 35), majeur=(66, 82, 45), annul=(74, 88, 50), auric=(76, 88, 50), pouce=(28, 25, 25)); CARTE = dict(index=(18, 22, 10), majeur=(24, 24, 12), annul=(70, 85, 50), auric=(78, 88, 50), pouce=(34, 30, 10))
 bras = lambda poignet, coude, d, paume, doigts, **k: dict(poignet=poignet, coude=coude, main=(d, paume), doigts=doigts, **k)
 REPOS_G = bras((.31, -.06, .93), (1, .8, 0), (.05, -.25, -1), (-1, .1, 0), MOU); REPOS_D = bras((-.31, -.06, .93), (-1, .8, 0), (-.05, -.25, -1), (1, .1, 0), MOU)
-SIFFLE_D = bras((0, 0, 0), (-.75, .1, -1), (.30, -.42, .85), (.55, .85, .1), PINCE, tete=(-.052, -.235, 1.395))
-POINTE_G = bras((.70, -.18, 1.47), (.1, .5, -1), (1, -.18, .10), (0, -.35, -1), DOIGT)
-FIXE = dict(ventre=(3, 0, 0), torse=(-2, 0, 0), tete=(4, 0, 0))
-POSES = {
-    'faute': {**FIXE, 'bassin': (0, 0, 0, 14), 'ventre': (2, 0, 6), 'torse': (-3, 4, 6), 'cou': (0, 0, 6), 'tete': (5, 0, 14), 'bras.D': SIFFLE_D, 'bras.G': POINTE_G, 'sifflet': 'bouche'},
-    'carton': {**FIXE, 'bassin': (0, 0, 0, -6), 'torse': (-6, -5, 4), 'tete': (6, 0, -6), 'bras.D': bras((-.20, -.13, 1.93), (-1, .2, -.2), (.06, -.05, 1), (.1, -1, 0), CARTE), 'bras.G': bras((.36, -.06, 1.0), (1, .8, .1), (-.1, -.3, -1), (-1, .1, 0), POING), 'carton': 'jaune'},
+SIFFLE_D = bras((-.16, -.24, 1.16), (-.75, .1, -1), (.30, -.42, .85), (.55, .85, .1), PINCE, tete=(-.052, -.235, 1.395), kt=1)
+BAS_D = dict(SIFFLE_D, kt=0, coude=(-1, .5, -.6), main=((.45, -.6, .35), (.5, .5, -.6)))
+POINTE_G = bras((.50, -.52, 1.46), (.3, .3, -1), (.62, -.80, .16), (0, -.35, -1), DOIGT)
+ARME_G = bras((.16, -.32, 1.30), (1, .1, -.7), (-.5, -.5, .6), (-.3, .8, -.2), DOIGT)
+HAUT_G = bras((.24, -.10, 1.90), (1, .1, -.3), (.05, -.10, 1), (.1, -1, 0), TENDU)
+
+
+def mele(a, b, k):
+    if isinstance(a, dict): return {q: mele(a.get(q, b.get(q)), b.get(q, a.get(q)), k) for q in {**a, **b}}
+    if isinstance(a, tuple): return tuple(mele(x, y, k) for x, y in zip(a, b))
+    if isinstance(a, (int, float)): return a + (b - a) * k
+    return a if k < .5 else b
+
+
+C3 = {'bassin': (0, 0, 0, 14), 'ventre': (2, 0, 6), 'torse': (-3, 4, 6), 'cou': (0, 0, 6), 'tete': (5, 0, 14), 'bras.G': REPOS_G, 'bras.D': BAS_D, 'sifflet': 'main'}
+SOUFFLE = {**C3, 'bras.D': SIFFLE_D, 'sifflet': 'bouche', 'tete': (6, 0, 12)}
+FORT = {**SOUFFLE, 'torse': (-8, 3, 6), 'tete': (0, 0, 13), 'bassin': (0, 0, .006, 14)}
+CT = {'bassin': (0, 0, 0, -6), 'ventre': (2, 0, 0), 'torse': (-3, -3, 4), 'tete': (6, 0, -4), 'bras.G': bras((.36, -.06, 1.0), (1, .8, .1), (-.1, -.3, -1), (-1, .1, 0), POING), 'carton_haut': (0, 0, .4), 'carton': 'non'}
+POCHE = {**CT, 'torse': (4, 0, 10), 'tete': (14, 0, 4), 'bras.D': bras((.03, -.215, 1.20), (-1, -.2, -.6), (.75, .25, .35), (.2, 1, 0), CARTE)}
+SORT = {**CT, 'torse': (2, 0, 6), 'tete': (6, 0, -4), 'bras.D': bras((-.12, -.36, 1.26), (-1, -.1, -.6), (.15, -.5, .8), (.5, .6, .1), CARTE), 'carton': 'oui'}
+BRANDI = {**CT, 'torse': (-7, -5, 3), 'tete': (7, 0, -7), 'bras.D': bras((-.19, -.13, 1.86), (-1, .2, -.2), (.06, -.06, 1), (.1, -1, 0), CARTE), 'carton': 'oui'}
+BRANDI2 = mele(BRANDI, {**BRANDI, 'torse': (-10, -7, 3), 'bras.D': bras((-.21, -.16, 1.92), (-1, .2, -.2), (.12, -.10, 1), (.1, -1, 0), CARTE)}, 1)
+JT = {'bassin': (0, 0, 0, 4), 'ventre': (0, 0, 0), 'torse': (-2, 0, 0), 'tete': (4, 0, -4), 'bras.G': REPOS_G}
+J0 = {**JT, 'bras.D': bras((-.33, -.10, .96), (-1, .8, 0), (-.10, -.3, -1), (1, .1, 0), POING), 'drapeau': dict(axe=(-.12, -.25, -1.), chute=(.3, -.2, -1.), phase=0.)}
+J1 = {**JT, 'torse': (-3, 3, 0), 'bras.D': bras((-.60, -.34, 1.40), (-.1, .6, -1), (-.88, -.45, .02), (0, -.3, -1), POING), 'drapeau': dict(axe=(-.52, -.60, .40), chute=(-.30, -.05, -1.), phase=.6)}
+J2 = mele(J1, {**J1, 'torse': (-5, 6, 0), 'bras.D': bras((-.58, -.34, 1.52), (-.1, .6, -1), (-.88, -.45, .16), (0, -.3, -1), POING), 'drapeau': dict(axe=(-.46, -.52, .66), chute=(-.62, -.05, -.9), phase=.5)}, 1)
+SCENES = {  # clés : (image, pose) ; cadre : x, z du centre et hauteur visible
+    'faute': dict(n=12, cle=[(0, C3), (3, SOUFFLE), (4, FORT), (5, {**FORT, 'bras.G': ARME_G}), (7, {**FORT, 'torse': (-8, 5, 10), 'bras.G': mele(POINTE_G, {**POINTE_G, 'poignet': (.50, -.52, 1.56)}, 1)}), (9, {**SOUFFLE, 'bras.G': POINTE_G}), (11, {**FORT, 'bras.G': POINTE_G})], cadre=(.27, 1.37, 1.24)),
+    'fin': dict(n=12, cle=[(0, C3), (3, SOUFFLE), (4, FORT), (5, {**SOUFFLE, 'bras.G': ARME_G}), (8, {**FORT, 'bras.G': HAUT_G}), (9, {**SOUFFLE, 'bras.G': HAUT_G}), (11, {**FORT, 'bras.G': HAUT_G})], cadre=(.06, 1.50, 1.42)),
+    'jaune': dict(n=12, cle=[(0, POCHE), (2, POCHE), (4, SORT), (6, BRANDI2), (8, BRANDI), (10, mele(BRANDI, BRANDI2, .4)), (11, BRANDI)], cadre=(-.02, 1.52, 1.50)),
+    'horsjeu': dict(n=12, cle=[(0, J0), (1, J0), (4, J2), (6, J1), (11, J1)], cadre=(-.44, 1.40, 1.48), vague=True),
 }
+SCENES['rouge'] = SCENES['jaune']
 
 
 if __name__ == '__main__':
-    A = sys.argv[sys.argv.index('--') + 1:]; s = scene(960, 1200); ar = Arbitre('noir' if A[1] == 'horsjeu' else 'jaune')
-    soleil((50, 0, -24)); camera((0.10, -3.6, 1.18), (.10, 0, 1.33), 92)
-    for n in A[1].split(','):
-        ar.pose(POSES[n]); s.render.filepath = os.path.join(A[0], 'essai-%s.png' % n); bpy.ops.render.render(write_still=True)
+    A = sys.argv[sys.argv.index('--') + 1:]; W = int(A[3]) if len(A) > 3 else 640; s = scene(W, W * 9 // 8); noms = A[1].split(','); ar = Arbitre('noir' if noms[0] == 'horsjeu' else 'jaune'); soleil((50, 0, -24))
+    for nom in noms:
+        S_ = SCENES[nom]; x, z, h = S_['cadre']; f = 95; dist = h * f / 36 * 1.0; camera((x + .02, -dist, z - .28), (x, 0, z), f); s.render.resolution_y = W * 9 // 8
+        bpy.context.scene.camera.data.sensor_fit = 'VERTICAL'; bpy.context.scene.camera.data.sensor_height = 36
+        for i in (range(S_['n']) if len(A) < 3 or A[2] == 'toutes' else [int(q) for q in A[2].split('-')]):
+            c = S_['cle']; k = max(j for j in range(len(c)) if c[j][0] <= i); a, b = c[k], c[min(k + 1, len(c) - 1)]; t = 0 if a is b else (i - a[0]) / (b[0] - a[0]); p = mele(a[1], b[1], t * t * (3 - 2 * t))
+            if p.get('carton') == 'oui': p['carton'] = nom
+            if S_.get('vague'): p['drapeau'] = dict(p['drapeau'], phase=i * .17)
+            ar.pose(p); ar.drapeau(p); s.render.filepath = os.path.join(A[0], '%s-%02d.png' % (nom, i)); bpy.ops.render.render(write_still=True)

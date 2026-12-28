@@ -74,13 +74,21 @@
     const goalV = p => p === 0 ? -.02 : 1.02;
     async function strike(p, to) { from.dice = null; cue('frappe'); from.flash = 1; const u = ball.u, v = ball.v; await T(.28, k => { ball.u = lerp(u, .5 + to, k); ball.v = lerp(v, goalV(p), k); ball.h = Math.sin(k * Math.PI) * .5; ball.a += .5; }); }
     let shot = false;
+    // l'arbitre dessiné, le même qu'en 3D ; sans image, le bandeau suffit
+    const arbitre = S.Arbitre ? S.Arbitre.creer(el) : null;
+    async function arbitrer(nom, repere, txt, d, c, ink) {
+      if (!arbitre || RM || !arbitre.pret(nom)) { cue(repere); return ban(txt, d, c, ink); }
+      const A = S.Arbitre.SCENES[nom]; let fait = false;
+      await T(A.duree, k => { const t = k * A.duree; arbitre.montrer(nom, t, ins); if (!fait && t >= A.tSignal) { fait = true; cue(repere); from.flash = .8; } });
+      arbitre.cacher();
+    }
     const E = {
       halfStart: async e => { from.dice = null; poss = e.player; cell = { row: 0, lane: 0 }; place(); await T(.6); },
       kickoff: async e => { poss = e.player; cell = { row: 0, lane: 0 }; place(); await T(.4); },
       turn: async e => { poss = e.attacking ? e.player : 1 - e.player; },
       move: async e => { poss = e.player; cell = e.from; place(); cue(e.cross ? 'transversale' : 'passe'); await fly(e.to, e.how === 'steal' ? .15 : e.cross ? 1.1 : .6, .6); },
       enterZone: async e => { from.zone = e.player; await T(.45); from.zone = -1; },
-      steal: async e => { cue('interception'); from.flash = 1; await ban(e.how === 'steal' ? 'INTERCEPTION !' : e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'steal' ? '#8a55ff' : e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; },
+      steal: async e => { if (e.how !== 'steal') { await arbitrer(e.how === 'foul' ? 'faute' : 'horsjeu', 'sifflet', e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; return; } cue('interception'); from.flash = 1; await ban(e.how === 'steal' ? 'INTERCEPTION !' : e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'steal' ? '#8a55ff' : e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; },
       shot: async e => { cue('frappe'); from.flash = 1; shot = true; const v0 = ball.v, v1 = lerp(v0, goalV(e.player), .55); from.ban = { txt: 'TIR !', t: 0, c: '#cc0000' }; await T(.75, k => { ball.v = lerp(v0, v1, outC(k)); ball.s = 1 + .8 * outC(k); ball.a += .3; }); from.ban = null; await T(.25); },
       saveChance: async () => { cue('suspense'); await T(.2); },
       goal: async e => { await strike(e.player, (Math.random() < .5 ? -1 : 1) * .09); cue('but'); from.flash = 1; await ban('BUT !', 1.7, e.player ? C.bleu : '#fff', e.player ? '#fff' : C.encre); shot = false; cell = { row: 0, lane: 0 }; poss = 1 - e.player; place(); },
@@ -89,8 +97,8 @@
       cornerPlaced: async e => { poss = e.player; await fly(e.ball, .6, .45); },
       diceReady: async e => { from.dice = null; poss = e.attacker; if (e.kind === 'shootout') { cell = { row: G.goalRow(e.attacker), lane: 0 }; place(); } await ban(e.kind === 'freekick' ? 'COUP FRANC !' : e.kind === 'penalty' ? 'PENALTY !' : 'TIR AU BUT !', .85, '#372d35'); },
       dice: async e => { cue('des'); const d = from.dice = { v: e.attack.concat([e.defense]), k: 0 }; await T(1.1, k => { d.k = k; }); d.k = 1; await T(.7); },
-      yellow: async () => { cue('carton'); await ban('CARTON JAUNE', .95, '#ffd900', C.encre); }, red: async () => { cue('carton'); await ban('CARTON ROUGE', 1.05, C.rouge); },
-      halfEnd: async e => { cue('sifflet'); await ban(e.half === 1 ? 'MI-TEMPS' : 'COUP DE SIFFLET', 1.1, C.noir); },
+      yellow: async () => { await arbitrer('jaune', 'carton', 'CARTON JAUNE', .95, '#ffd900', C.encre); }, red: async () => { await arbitrer('rouge', 'carton', 'CARTON ROUGE', 1.05, C.rouge); },
+      halfEnd: async e => { await arbitrer('fin', 'sifflet', e.half === 1 ? 'MI-TEMPS' : 'COUP DE SIFFLET', 1.1, C.noir); },
       shootoutStart: async () => { await ban('TIRS AU BUT', 1, C.noir); },
       shootoutShot: async e => { await strike(e.player, e.result === 'goal' ? .09 : 0); cue(e.result === 'goal' ? 'but' : 'arret'); await ban(e.result === 'goal' ? 'BUT !' : 'RATÉ !', 1.1, e.result === 'goal' ? (e.player ? C.bleu : '#fff') : '#0048ad', e.result === 'goal' && !e.player ? C.encre : '#fff'); from.dice = null; place(); },
       over: async e => { cue('victoire'); from.dice = null; from.flash = 1; await ban(e.winner ? 'VICTOIRE DES BLEUS' : 'VICTOIRE DES BLANCS', 2.2, e.winner ? C.bleu : '#fff', e.winner ? '#fff' : C.encre); }
@@ -104,7 +112,7 @@
     const pick = (x, y) => { const b = el.getBoundingClientRect(); x -= b.left; y -= b.top; let best = null, bd = 24; targets.forEach(c => { const q = box(c), d = Math.hypot(Math.max(q[0] - x, 0, x - q[0] - q[2]), Math.max(q[1] - y, 0, y - q[1] - q[3])); if (d < bd) { bd = d; best = c; } }); return best; };
     const L = { pointerdown: e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; }, pointerup: e => { const d = down; down = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.t > 900) return; const c = pick(e.clientX, e.clientY); if (c && cb) cb({ row: c.row, lane: c.lane }); }, pointercancel: () => { down = null; }, pointermove: e => { if (e.pointerType === 'mouse') cv.style.cursor = targets.length && pick(e.clientX, e.clientY) ? 'pointer' : ''; } };
     Object.keys(L).forEach(k => el.addEventListener(k, L[k])); place();
-    const abort = () => { gen++; const q = queue; queue = []; const t = tweens; tweens = []; if (busy) busy.fin(); t.forEach(w => { w.r = null; }); q.forEach(i => i.res()); from.ban = from.dice = null; from.zone = -1; from.flash = 0; shot = false; };
+    const abort = () => { gen++; const q = queue; queue = []; const t = tweens; tweens = []; if (busy) busy.fin(); t.forEach(w => { w.r = null; }); q.forEach(i => i.res()); from.ban = from.dice = null; from.zone = -1; from.flash = 0; shot = false; if (arbitre) arbitre.cacher(); };
     return {
       kind: '2d', el: el,
       setMode(m) { if (m === 'off' && busy) flush(); mode = m; if (m === 'off') { if (raf) cancelAnimationFrame(raf); raf = 0; } else { draw(); start(); } },
@@ -114,7 +122,7 @@
       setTargets(c, f) { targets = (c || []).map(x => ({ row: x.row, lane: x.lane })); cb = f; from.dice = null; }, clearTargets() { targets = []; cb = null; cv.style.cursor = ''; },
       setPossession(p) { poss = p ? 1 : 0; }, play(ev) { return new Promise(r => { if (!ev || !E[ev.type]) return r(); queue.push({ ev: ev, res: r }); pump(); }); },
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
-      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); Object.keys(L).forEach(k => el.removeEventListener(k, L[k])); cv.remove(); },
+      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); Object.keys(L).forEach(k => el.removeEventListener(k, L[k])); cv.remove(); if (arbitre) arbitre.retirer(); },
       _dbg: { step(dt) { step(dt); draw(); }, stepOnly: step, manual(on) { if (on && raf) { cancelAnimationFrame(raf); raf = 0; } else start(); }, canvas: cv, over: cv, info: () => ({}), dice: () => from.dice ? from.dice.v : [], view: () => '2d', busy: () => !!busy, cell: c => { const q = box(c), b = el.getBoundingClientRect(); return [q[0] + q[2] / 2 + b.left, q[1] + q[3] / 2 + b.top]; } }
     };
   }

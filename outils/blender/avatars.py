@@ -41,6 +41,10 @@ def coiffer(cfg, C, K, co, faces, R, mats):
         semer(430, dict(leve=.50, poids=.15, retour=.55, volume=.015, desordre=.22), .088, .0070)
         semer(150, dict(leve=.35, poids=.26, retour=.30, volume=.010, desordre=.28), .078, .0062, 45, 180, -90, 25)
         frange(30, -56, 56, .080, .0062, F_)
+    elif c == 'arbitre':  # boucles souples retroussées, front dégagé (carte Faute)
+        semer(520, dict(leve=.55, poids=.12, retour=.80, volume=.013, desordre=.17, boucle=.0045, tours=.6, pas=14), .080, .0076)
+        semer(150, dict(leve=.35, poids=.24, retour=.55, volume=.010, desordre=.28, boucle=.004, tours=.8, pas=12), .070, .0056, 45, 180, -90, 25)
+        frange(26, -58, 40, .062, .0056, dict(F_, epi=(deg(70), deg(60)), retour=.45, boucle=.004, tours=.8, leve=.8))
     elif c == 'epis':  # dessus blond en bataille, côtés ras
         semer(430, dict(leve=.55, poids=.16, retour=.55, volume=.017, desordre=.22), .092, .0070, 0, 180, 24)
         frange(30, -58, 58, .086, .0064, F_)

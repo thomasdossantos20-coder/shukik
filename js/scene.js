@@ -75,6 +75,7 @@
     over.style.cssText = 'position:absolute;inset:0;pointer-events:none';
     el.appendChild(canvas); el.appendChild(over);
     const o2 = over.getContext('2d');
+    const arbitre = S.Arbitre ? S.Arbitre.creer(el, over) : null; // arbitre dessiné, entre le stade et les effets
 
     const scene = new T.Scene();
     const cam = new T.PerspectiveCamera(45, 1, 0.1, 400);
@@ -774,7 +775,7 @@
     const bolt = (at, d) => addFx({ k: 'bolt', at: at, d: d });
     const pow = (at, d, r, c) => addFx({ k: 'pow', at: at, d: d, r: r || .17, c: c || '#fff', rot: rnd(0, 1) });
     const bump = a => { if (!RM) shake = Math.max(shake, a); };
-    function proj(v) { _a.copy(typeof v === 'function' ? v() : v).project(cam); return [(_a.x * .5 + .5) * OW, (-.5 * _a.y + .5) * OH, _a.z < 1]; }
+    function proj(v) { if (typeof v === 'function') v = v(); if (v.ecran) return v.ecran; _a.copy(v).project(cam); return [(_a.x * .5 + .5) * OW, (-.5 * _a.y + .5) * OH, _a.z < 1]; }
     function stepFx(dt) { for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.d || f.off) fx.splice(i, 1); } }
     function drawFx() {
       if (!fx.length) { if (ovDirty) { o2.clearRect(0, 0, OW, OH); ovDirty = false; } return; }
@@ -797,6 +798,12 @@
             const poly = w => { g.beginPath(); for (let j = 0; j <= n; j++) { const q = w * (j / n * .85 + .15) * (j === n ? 0 : 1); g.lineTo(pts[j][0] - q, pts[j][1]); } for (let j = n; j >= 0; j--) { const q = w * (j / n * .85 + .15) * (j === n ? 0 : 1); g.lineTo(pts[j][0] + q, pts[j][1]); } g.closePath(); };
             const w = m * (b === 1 ? .034 : .020); poly(w); g.lineWidth = m * .020; g.strokeStyle = C.noir; g.stroke(); g.fillStyle = '#8a55ff'; g.fill(); poly(w * .5); g.fillStyle = '#fff'; g.fill();
           }
+        } else if (f.k === 'eclairs') { // coup de sifflet : trois éclairs, comme sur la carte Faute
+          const c = proj(f.at), R = seeded(9 + Math.floor(f.t * 14) * 331), ec = m * .30 * outC(Math.min(1, k * 3)); g.globalAlpha = fade;
+          [[-.95, 1], [-.45, 1.15], [.08, .72]].forEach(b => {
+            const a = b[0] + (R() - .5) * .12, L = ec * b[1], w = m * .020, ux = Math.cos(a), uy = Math.sin(a), q = (d, o) => [c[0] + ux * (m * .045 + d * L) - uy * o * w, c[1] + uy * (m * .045 + d * L) + ux * o * w];
+            const pts = [q(0, 0), q(.46, -1.5), q(.42, -.1), q(1, -.5), q(.52, 1.3), q(.56, .2)]; g.beginPath(); pts.forEach(p => g.lineTo(p[0], p[1])); g.closePath(); g.lineJoin = 'miter'; g.lineWidth = m * .014; g.strokeStyle = '#d5121e'; g.stroke(); g.fillStyle = '#fff'; g.fill();
+          });
         } else if (f.k === 'pow') { // étoile d'impact
           const c = proj(f.at), s = m * f.r * (.55 + .6 * outC(Math.min(1, k * 2.2))), R = seeded(17), star = (q, col) => { g.fillStyle = col; g.beginPath(); for (let j = 0; j < 26; j++) { const a = j / 26 * TAU + f.rot, r = (j & 1 ? .46 : .8 + R() * .5) * q; g.lineTo(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); } g.fill(); };
           g.globalAlpha = Math.min(1, (1 - k) * 3); star(s * 1.16, C.noir); star(s, f.c); star(s * .55, '#fff');
@@ -881,7 +888,7 @@
     // retour à la vue plateau (fluide, sans bloquer le jeu)
     function goBoard(dur) {
       if (shot || view !== 'board') { shot = null; hold = null; celeb = null; }
-      view = 'board'; hideDice(); hideProps(); trail.on = false; ref.vis = lines.vis = false; tuft.visible = false; exciteTo = .12;
+      if (arbitre) arbitre.cacher(); view = 'board'; hideDice(); hideProps(); trail.on = false; ref.vis = lines.vis = false; tuft.visible = false; exciteTo = .12;
       fx.forEach(f => { if (f.k === 'radial' || f.k === 'streak') f.off = true; });
       players.forEach(c => { c.joy(false); c.vis = true; c.auto = true; c.loop = null; c.air = false; c.y = 0; c.k = 1; c.ph = Math.random() * 6; });
       ball.vis = true; ball.follow = null; ball.rTo = BRB; charKTo = CH * 1.35; ball.spin.set(0, 0, 0);
@@ -940,7 +947,7 @@
       };
     }
     function cine(x, z, r) { // passe en échelle cinéma ; centre d'intérêt en monde
-      view = 'cine'; glide = null; charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; hold = null; hideDice(); hideProps(); tuft.visible = quality < 3; tuft.position.set(x, 0, z); focus.set(x, 0, z); focusR = r || 13;
+      if (arbitre) arbitre.cacher(); view = 'cine'; glide = null; charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; hold = null; hideDice(); hideProps(); tuft.visible = quality < 3; tuft.position.set(x, 0, z); focus.set(x, 0, z); focusR = r || 13;
       ref.vis = lines.vis = false; players.forEach(c => { c.joy(false); c.auto = false; c.vis = false; c.loop = null; c.air = false; c.y = 0; c.k = 1; });
     }
     const focus = v3(); let focusR = 13;
@@ -1136,10 +1143,22 @@
       await cx.T(.50 * DUR, (e, k) => { const g = outC(k); th.x = lim.x + sd * lerp(1.35, .15, g); setPose(vi, mix(runPose(7), POSE.tumble, smooth(Math.min(1, k * 2.4)))); vi.air = true; vi.y = Math.sin(Math.min(1, k * 1.3) * Math.PI) * .55 - k * .55; vi.pose[1] = lerp(8, 74, k); vi.z = lim.z + dir * lerp(.95, -.5, k); });
       trail.on = false; setPoss(p);
     }
+    // l'arbitre des cartes, au premier plan ; le modèle 3D simple prend le relais si l'image n'est pas encore chargée
+    async function doArbitre(cx, nom, teinte) {
+      const A = S.Arbitre.SCENES[nom], pt = { ecran: [OW / 2, OH / 2, true] }; let siffle = false;
+      ref.vis = lines.vis = false; ball.vis = false; hideProps(); streak(.26, nom === 'horsjeu' ? .1 : Math.PI - .1, { n: 26 });
+      await cx.T(A.duree * DUR, (e, k) => {
+        const t = k * A.duree, f = arbitre.montrer(nom, t, insets, shake > .01 ? Math.sin(clock * 71) * shake * 22 : 0); if (f) pt.ecran = [f.foyer[0], f.foyer[1], true];
+        if (!siffle && t >= A.tSignal) { siffle = true; cue(A.repere); radial(() => pt, .55, { inner: .20, ink: true, n: 76 }); flash(.5, .14, teinte); bump(.28); if (nom === 'faute' || nom === 'fin') addFx({ k: 'eclairs', at: () => pt, d: .5 }); }
+      });
+      arbitre.cacher(); ball.vis = true;
+    }
+    const arbitrePret = nom => arbitre && !RM && arbitre.pret(nom);
     async function doWhistle(cx, n) {
       const b = cellPos(bcell), x = clamp(b.x, -W / 2 + 3, W / 2 - 3), z = clamp(b.z, -L / 2 + 6, L / 2 - 6), s = view0 ? -1 : 1; cine(x, z, 9); ball.vis = false; actor(ref); ref.x = x; ref.z = z; ref.yaw = s > 0 ? .15 : Math.PI + .15; setPose(ref, runPose(0));
       setCam(t => ({ p: v3(x + s * (1.0 - t * .3), 1.35 + t * .1, z + s * (3.5 - t * .35)), t: v3(x + s * .05, 1.72, z), hf: 36, vf: 40, roll: -6 }), .16);
       teams[0].concat(teams[1]).slice(0, 5).forEach((c, i) => { actor(c, loopOf(idlePose)); c.x = x + s * (-6 + i * 3); c.z = z - s * (5 + i % 2 * 2); c.yaw = Math.atan2(x - c.x, z - c.z); });
+      if (arbitrePret(n > 1 ? 'fin' : 'faute')) return doArbitre(cx, n > 1 ? 'fin' : 'faute');
       await cx.T(.22 * DUR, (e) => setPose(ref, mix(runPose(1), POSE.whistle, e)), outC);
       for (let i = 0; i < n; i++) { cue(n > 2 ? 'sifflet_fin' : 'sifflet'); radial(() => _c.set(ref.x, 2.12, ref.z), .5, { inner: .26, ink: true, n: 60 }); bump(.12); await cx.T(.34 * DUR, (e, k) => { setPose(ref, POSE.whistle); ref.pose[7] = -4 - Math.sin(k * Math.PI) * 9; ref.pose[12] = 84 + Math.sin(k * 20) * 3; }); }
       await cx.wait(.34 * DUR); ball.vis = true;
@@ -1147,6 +1166,7 @@
     async function doOffside(cx) {
       const b = cellPos(bcell), z = clamp(b.z, -L / 2 + 5, L / 2 - 5), sd = view0 ? -1 : 1, x = sd * (W / 2 + 1); cine(x, z, 9); ball.vis = false; actor(lines); lines.x = x; lines.z = z; lines.yaw = -sd * Math.PI / 2; props.flag.visible = true;
       setCam(t => ({ p: v3(x - sd * (4.0 - t * .3), .9 + t * .15, z + 1.6 - t * .5), t: v3(x, 2.15, z), hf: 40, vf: 44, roll: sd * 5 }), .16);
+      if (arbitrePret('horsjeu')) return doArbitre(cx, 'horsjeu', '255,220,85');
       await cx.T(.30 * DUR, e => { setPose(lines, mix(runPose(e * 4), P({ sp: 6, aR: [-20, 12, 10], lR: [8, 6, 10], lL: [0, 6, 8] }), e)); });
       cue('sifflet'); const p0 = Array.from(lines.pose); await cx.T(.20 * DUR, e => setPose(lines, mix(p0, POSE.flag, e)), outQ);
       radial(() => _c.set(lines.x, 3.3, lines.z), .55, { inner: .30, ink: true, n: 66 }); flash(.4, .12, '255,220,85'); bump(.2);
@@ -1157,6 +1177,7 @@
       cine(x, z, 8); ball.vis = false; actor(ref); ref.x = x + s * .75; ref.z = z; ref.yaw = (s > 0 ? 0 : Math.PI) - s * .25; pr.visible = true;
       actor(bad, loopOf(() => POSE.sad)); bad.x = x - s * 1.15; bad.z = z - s * .35; bad.yaw = Math.atan2(ref.x - bad.x, ref.z - bad.z); setPose(bad, POSE.sad);
       setCam(t => ({ p: v3(x + s * (.25 - t * .12), 1.0 + t * .12, z + s * (4.5 - outC(Math.min(1, t)) * .7)), t: v3(x - s * .05, 1.95, z), hf: 44, vf: 44, roll: 4 }), .16);
+      if (arbitrePret(red ? 'rouge' : 'jaune')) { bad.vis = false; return doArbitre(cx, red ? 'rouge' : 'jaune', red ? '244,6,18' : '255,220,85'); }
       await cx.T(.24 * DUR, e => setPose(ref, mix(P({ sp: 10, aR: [-30, 14, 80] }), P({ sp: 8, aR: [40, 10, 120] }), e)));
       cue('carton'); const p0 = Array.from(ref.pose); await cx.T(.14 * DUR, e => setPose(ref, mix(p0, POSE.card, e)), outQ);
       const at = v3(); radial(() => { ref.b.haR.getWorldPosition(at); return at; }, .7, { inner: .24, ink: true, n: 84 }); flash(.55, .16, red ? '244,6,18' : '255,220,85'); bump(.3);
@@ -1308,7 +1329,7 @@
       setInsets(i) { insets = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; fit = null; resize(); },
       setTargets: setTargets, clearTargets: clearTargets, setPossession: setPoss, play: play,
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
-      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); try { renderer.dispose(); } catch (e) { } },
+      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { renderer.dispose(); } catch (e) { } },
       _variant: null,
       _dbg: { manual(on) { manual = on; if (!on) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, step(dt) { step(dt); draw(dt); }, stepOnly: step, raw: () => renderer.render(scene, cam), sun: sun, canvas: canvas, over: over, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, quality: quality, dpr: dpr }), cam: cam, scene: scene, cell: c => { const r = proj(cellPos(c)); const b = el.getBoundingClientRect(); return [r[0] + b.left, r[1] + b.top]; }, dice: () => dice.filter(d => d.g.visible).map(d => { let best = 0, bv = -2; Object.keys(FACE).forEach(v => { const y = FACE[v].clone().applyQuaternion(d.g.quaternion).y; if (y > bv) { bv = y; best = +v; } }); return best; }), view: () => view, busy: () => !!cxCur, lose: () => renderer.forceContextLoss(), restore: () => renderer.forceContextRestore() }
     };

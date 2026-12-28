@@ -17,7 +17,7 @@
 .m-cartons i, .fx-carton { display: block; width: 8px; height: 11px; background: var(--c-horsjeu); outline: 1px solid var(--encre); }
 .m-cartons i.rouge, .fx-carton.rouge { background: var(--rouge); }
 .m-av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; font: italic 800 24px/1 var(--f-titre); }
-.m-av svg { display: block; width: 100%; height: 100%; }
+.m-av .avatar { display: block; width: 100%; height: 100%; }
 .m-eq .m-av { align-self: flex-end; width: 42px; height: 42px; }
 .m-score { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 -8px; background: var(--noir); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }
 .m-score b { font: 800 40px/1 var(--f-chiffre); min-width: .5em; text-align: center; }

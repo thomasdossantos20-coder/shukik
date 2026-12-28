@@ -46,7 +46,7 @@
     de: '<path fill-rule="evenodd" d="M5 3H21L19 21H3ZM8.6 6.4a1.8 1.8 0 1 0 .1 0ZM16.4 6.4a1.8 1.8 0 1 0 .1 0ZM12.1 10.2a1.8 1.8 0 1 0 .1 0ZM7.6 14a1.8 1.8 0 1 0 .1 0ZM15.4 14a1.8 1.8 0 1 0 .1 0Z"/>'
   };
   const icone = function (n) { return '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false">' + ICO[n] + '</svg>'; };
-  const avatar = function (cfg, opt) { return S.Avatar ? S.Avatar.svg(cfg, opt) : ''; };
+  const avatar = function (cfg, opt) { return S.Avatar ? S.Avatar.img(cfg, opt) : ''; };
 
   /* lettrage HUKIK : lames obliques, coupées par la même fente que le S */
   function lettrage() {
@@ -95,10 +95,8 @@
 
   /* ---------- choix mémorisés ---------- */
   function propre(cfg, genre) { // un avatar relu du stockage doit rester un objet simple et connu
-    if (!cfg || typeof cfg !== 'object' || typeof cfg.coupe !== 'string') return null;
-    const mot = function (v) { return String(v || '').replace(/[^a-z]/gi, ''); };
-    return { genre: genre, peau: mot(cfg.peau), coupe: mot(cfg.coupe), teinte: mot(cfg.teinte), regard: mot(cfg.regard), yeux: mot(cfg.yeux),
-      acc: Array.isArray(cfg.acc) ? cfg.acc.map(mot) : [], num: Math.max(1, Math.min(99, parseInt(cfg.num, 10) || 10)) };
+    if (!cfg || typeof cfg !== 'object' || !S.Avatar) return null;
+    return S.Avatar.propre({ genre: genre, coupe: cfg.coupe });
   }
   const nomPropre = function (n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').replace(/^ /, '').slice(0, NOM_MAX); };
   const preset = function (g, i) { return S.Avatar ? S.Avatar.presets(g)[i] : { genre: g }; };
@@ -122,8 +120,8 @@
 
   function tirerAdversaire() {
     const moi = choix.joueurs[0], g = Math.random() < .5 ? 'f' : 'm';
-    let a, n = 0;
-    do { a = Math.random() < .6 ? pioche(S.Avatar.presets(g)) : S.Avatar.random(g); } while (a.coupe === moi.avatar.coupe && ++n < 12);
+    let a;
+    a = S.Avatar.random(g, moi.avatar.coupe);
     const libres = PRENOMS[g].filter(function (p) { return p.toLowerCase() !== moi.nom.trim().toLowerCase(); });
     return { genre: g, nom: pioche(libres), avatar: a };
   }
@@ -171,7 +169,7 @@
     const portrait = h('div', { class: 'portrait' }), vignettes = h('div', { class: 'vignettes' });
     let radiosV = null;
     const presets = function () { return S.Avatar.presets(j.genre); };
-    const indice = function () { const s = JSON.stringify(j.avatar); return presets().findIndex(function (p) { return JSON.stringify(propre(p, j.genre)) === JSON.stringify(propre(j.avatar, j.genre)) || JSON.stringify(p) === s; }); };
+    const indice = function () { return presets().findIndex(function (p) { return p.coupe === j.avatar.coupe; }); };
     function dessiner(anime) {
       portrait.innerHTML = avatar(j.avatar, { team: i });
       if (anime) { portrait.classList.remove('saute'); void portrait.offsetWidth; portrait.classList.add('saute'); }
@@ -199,7 +197,7 @@
     const cadre = h('div', { class: 'cadre' }, portrait,
       h('button', { class: 'fleche g', type: 'button', 'aria-label': 'Avatar précédent', html: icone('gauche'), onclick: function () { decaler(-1); } }),
       h('button', { class: 'fleche d', type: 'button', 'aria-label': 'Avatar suivant', html: icone('droite'), onclick: function () { decaler(1); } }),
-      h('button', { class: 'hasard', type: 'button', 'aria-label': 'Avatar au hasard', title: 'Avatar au hasard', html: icone('de'), onclick: function () { son('des'); j.avatar = S.Avatar.random(j.genre); dessiner(true); } }));
+      h('button', { class: 'hasard', type: 'button', 'aria-label': 'Avatar au hasard', title: 'Avatar au hasard', html: icone('de'), onclick: function () { son('des'); j.avatar = S.Avatar.random(j.genre, j.avatar.coupe); dessiner(true); } }));
     portrait.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
     addEventListener('pointerup', function fin(e) {
       if (!box.isConnected) { removeEventListener('pointerup', fin); return; }

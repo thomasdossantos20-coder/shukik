@@ -61,11 +61,10 @@
     for (let i = 0; i < 9; i++) d.appendChild($('i', PIPS[n].indexOf(i) >= 0 ? 'p' : ''));
     return d;
   }
-  function avatar(m, p, humeur) {
+  function avatar(m, p, humeur, grand) {
     const d = $('span', 'm-av t' + p); d.setAttribute('aria-hidden', 'true');
-    let svg = '';
-    try { if (S.Avatar && m.opt.players[p].avatar) svg = S.Avatar.svg(m.opt.players[p].avatar, { team: p, mood: humeur || 'normal' }); } catch (e) { svg = ''; }
-    if (svg) d.innerHTML = svg; else d.textContent = (m.noms[p] || '?').charAt(0).toUpperCase();
+    const a = S.Avatar && m.opt.players[p].avatar;
+    if (a) d.innerHTML = S.Avatar.img(a, { team: p, mood: humeur || 'normal', cadre: grand ? '' : 'visage' }); else d.textContent = (m.noms[p] || '?').charAt(0).toUpperCase();
     return d;
   }
 
@@ -410,7 +409,7 @@
     FX.elan(1);
     annoncer(m, 'Passe le téléphone à ' + m.noms[p]); if (!tir) camera(m, p); // la caméra tourne derrière l'écran
     await ecran(m, 'm-passage t' + p, f => {
-      f.append(avatar(m, p, 'normal'), $('p', 'm-sur', 'Passe le téléphone à'), $('h2', '', m.noms[p]));
+      f.append(avatar(m, p, 'normal', true), $('p', 'm-sur', 'Passe le téléphone à'), $('h2', '', m.noms[p]));
       if (pourquoi) f.appendChild($('p', 'm-sous', pourquoi));
     }, [{ t: 'C\'est moi', cls: p ? 'blanc' : 'noir', v: 'ok' }]);
     vivant(m); m.vue = p; annoncer(m, 'À toi, ' + m.noms[p]);
@@ -855,6 +854,7 @@
     };
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });
+    if (S.Avatar) opt.players.forEach((j, i) => { if (j.avatar) S.Avatar.precharger(j.avatar, i); });
     construire(m); vitesse(m);
     scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }

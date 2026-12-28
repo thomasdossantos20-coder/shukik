@@ -16,9 +16,14 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/scene.js`, `js/scene-2d.js` | Le stade 3D, les animations, et le terrain 2D de secours |
 | `js/match.js`, `js/fx.js` | L'interface du match et les effets |
 | `js/menus.js`, `js/avatar.js`, `js/rules.js` | L'accueil, les avatars, le livret de règles |
-| `js/audio.js` | Les sons |
+| `js/arbitre.js` | L'arbitre et le juge de touche animés |
+| `js/audio.js` | Les bruitages, les voix et la musique |
 | `assets/cards/` | Les cartes |
+| `assets/avatars/`, `assets/arbitre/` | Les personnages, rendus par les scripts de `outils/blender/` |
+| `assets/sons/` | Les voix (refaites par `outils/voix/voix.py`) et les musiques |
 
 ## Droits
 
 Le jeu Shukik, ses règles, son logo et ses illustrations ne sont pas libres de droits. Tous droits réservés.
+
+Les musiques, les voix et leurs licences sont listées dans [CREDITS.md](CREDITS.md).

@@ -12,13 +12,13 @@ window.SHUKIK = window.SHUKIK || {};
 
    rowsPerHalf : nombre de lignes dans chaque moitié de terrain,
                  ligne de la surface comprise.
-   freeKickRows : nombre de lignes juste devant la surface qui comptent
-                  comme « zone autour de la SHUKIK-ZONE » (coup franc).
+   freeKickRows : nombre de lignes devant la surface dans la zone de coup
+                  franc. Les deux coins en font toujours partie : c'est une
+                  seule et même zone, qui entoure la SHUKIK-ZONE.
    --------------------------------------------------------------------- */
 SHUKIK.BOARD = {
   rowsPerHalf: 4,
-  freeKickRows: 1,
-  cornersAreFreeKick: true
+  freeKickRows: 1
 };
 
 /* ---------- LES CARTES (55) ------------------------------------------ */

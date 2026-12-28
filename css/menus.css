@@ -5,13 +5,29 @@
 .ecran { position: absolute; inset: 0; overflow: hidden; color: var(--blanc); }
 .ecran h1:focus, .ecran h2:focus { outline: none; }
 .carte { width: 100%; height: auto; border-radius: 6.6% / 4.6%; }
-.avatar { display: block; }
+.avatar { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
 .ecran .btn, #sheet .btn { white-space: nowrap; }
 .ecran .btn.petit { min-height: 46px; font-size: 20px; padding: 0 24px; }
 
 .rond { display: grid; place-items: center; width: 48px; height: 48px; flex: none; position: relative; isolation: isolate; color: var(--blanc); }
 .rond::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--noir); transform: skewX(-10deg); }
 .rond:active { transform: scale(.92); }
+.sons { display: flex; flex: none; }
+.sons .rond { width: 44px; }
+.sons .rond.coupe { color: var(--gris); }
+.sons .rond.coupe::after { content: ""; position: absolute; left: 9px; right: 9px; top: 50%; height: 4px; margin-top: -2px; background: var(--rouge); box-shadow: 0 0 0 2px var(--noir); transform: rotate(-42deg); }
+.morceau { position: fixed; left: calc(var(--sal) + 10px); bottom: calc(var(--sab) + 10px); z-index: 30; display: flex; align-items: center; gap: 9px; max-width: calc(100vw - 20px); padding: 7px 22px 8px 16px; background: var(--noir); color: var(--blanc); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); animation: morceau .45s var(--ease-out) both; transition: transform .35s, opacity .35s; }
+.morceau span { color: var(--rouge); animation: saute .6s ease-in-out infinite alternate; }
+.morceau b { font: italic 800 20px/1 var(--f-titre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.morceau i { font: 500 13px/1 var(--f-texte); color: var(--gris); white-space: nowrap; }
+.morceau.part { transform: translateX(-110%); opacity: 0; }
+@media (max-width: 759px) { /* sur téléphone : par-dessus le titre, jamais sur un bouton */
+  .morceau { left: calc(var(--sal) + 60px); bottom: auto; top: calc(var(--sat) + 9px); height: 46px; min-width: 152px; max-width: calc(100vw - 206px); pointer-events: none; padding: 0 16px 1px 12px; }
+  .morceau i { display: none; }
+}
+@media (max-width: 359px) { .jou-tete { gap: 8px; } .jou-tete h1 { font-size: 25px; white-space: nowrap; padding: 9px 12px 10px; } .sons .rond { width: 40px; } }
+@keyframes morceau { from { transform: translateX(-110%); } }
+@media (prefers-reduced-motion: reduce) { .morceau span { animation: none; } }
 
 /* illustration : la zone sûre (entre les deux pastilles) couvre toujours le cadre */
 .art { container-type: size; overflow: hidden; }
@@ -79,8 +95,8 @@
 .portrait { position: absolute; inset: 4px 0 0; touch-action: pan-y; cursor: grab; }
 .portrait { container-type: size; }
 /* buste posé sur le bas du cadre, un peu plus grand quand le cadre est haut */
-.portrait svg { --c: min(118cqw, 100cqh); position: absolute; bottom: 0; left: 50%; width: var(--c); height: var(--c); margin-left: calc(var(--c) / -2); }
-.portrait.saute svg { animation: saute .34s var(--ease-punch); }
+.portrait .avatar { --c: min(118cqw, 100cqh); position: absolute; bottom: 0; left: 50%; width: var(--c); height: var(--c); margin-left: calc(var(--c) / -2); }
+.portrait.saute .avatar { animation: saute .34s var(--ease-punch); }
 @keyframes saute { from { transform: translateY(12px) scale(.93); } }
 .fleche, .hasard { position: absolute; width: 48px; height: 56px; display: grid; place-items: center; color: var(--blanc); isolation: isolate; }
 .fleche::before, .hasard::before { content: ""; position: absolute; inset: 0; background: var(--noir); z-index: -1; }
@@ -100,7 +116,7 @@
 .vignettes::-webkit-scrollbar { display: none; }
 .mini { gap: 6px; width: max-content; margin: 0 auto; }
 .mini label > span { width: 50px; height: 50px; background: #b9d8ff; border: 3px solid transparent; overflow: hidden; }
-.mini label svg { width: 100%; height: 100%; }
+.mini label .avatar { width: 100%; height: 100%; }
 .mini input:checked + span { border-color: var(--rouge); background: var(--ciel); }
 .jou-pied { padding: 12px 18px calc(var(--sab) + 14px); display: grid; }
 .jou-pied .btn { min-height: 58px; font-size: 30px; }
@@ -284,7 +300,7 @@
 .lv-duo figure { margin: 0; }
 .lv-duo.passe { border-top: 3px solid var(--noir); padding: 16px 0; align-items: center; }
 .terrain { display: block; width: 100%; max-height: 74dvh; }
-.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: #f39a2d; } .terrain .coin { fill: var(--c-horsjeu); }
+.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: #f39a2d; }
 .terrain .zone { fill: var(--rouge); stroke: var(--blanc); stroke-width: 4; }
 .terrain .ligne { stroke: rgb(255 255 255 / .75); stroke-width: 2; }
 .terrain .milieu { stroke: var(--blanc); stroke-width: 4; } .terrain .rond { fill: none; stroke: var(--blanc); stroke-width: 4; }
@@ -295,7 +311,7 @@
 .terrain .pt { fill: var(--noir); } .terrain .tp { fill: var(--blanc); font: 700 15px var(--f-texte); text-anchor: middle; }
 .legende { margin: 0; } .legende dt { font: italic 800 20px/1.1 var(--f-titre); display: flex; align-items: center; gap: 8px; } .legende dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.35; }
 .legende i { width: 20px; height: 20px; flex: none; border: 3px solid var(--noir); }
-.legende .zone { background: var(--rouge); } .legende .cf { background: #f39a2d; } .legende .coin { background: var(--c-horsjeu); } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
+.legende .zone { background: var(--rouge); } .legende .cf { background: #f39a2d; } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
 .lances { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
 .lances li { display: grid; grid-template-columns: 1.75fr auto 1fr 84px; align-items: center; gap: 8px; background: var(--craie); padding: 8px 0 8px 10px; }
 .lances span { display: flex; align-items: center; gap: 5px; } .lances .contre { font-size: 14px; }

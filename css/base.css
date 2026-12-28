@@ -1,0 +1,87 @@
+/* SHUKIK : charte commune */
+:root {
+  color-scheme: dark;
+  /* marque (dos de carte) */
+  --noir: #0a0a0c;
+  --rouge: #f40612;
+  --rouge-fonce: #b3000a;
+  /* univers (illustrations) */
+  --bleu: #0b4bd8;
+  --nuit: #071a4a;
+  --ciel: #2f8bff;
+  --vert: #4aa528;
+  --vert-fonce: #2c7416;
+  --blanc: #ffffff;
+  --craie: #eef2f7;
+  --encre: #14161c;
+  --gris: #9aa3b5;
+  /* familles de cartes */
+  --c-move: #4aa528;
+  --c-inter: #8a55ff;
+  --c-horsjeu: #ffdc55;
+  --c-faute: #372d35;
+  --c-tir: #cc0000;
+  --c-arret: #0048ad;
+  --c-corner: #ff7a1e;
+
+  --f-titre: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --f-texte: "Barlow", system-ui, "Segoe UI", sans-serif;
+  --f-chiffre: "Big Shoulders Inline Display", "Barlow Condensed", Impact, sans-serif;
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-punch: cubic-bezier(.2, 1.6, .4, 1);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--nuit);
+  color: var(--blanc);
+  font: 500 16px/1.45 var(--f-texte);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--f-titre); font-weight: 800; font-style: italic; line-height: 1; text-wrap: balance; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--blanc); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+#stage, #hud, #menus, #sheet { position: fixed; inset: 0; }
+#stage { z-index: 0; background: linear-gradient(#0a3fc4, #2f8bff 45%, #2c7416 45.2%, #4aa528); }
+#stage canvas { display: block; width: 100%; height: 100%; }
+#hud { z-index: 10; pointer-events: none; }
+#menus { z-index: 20; }
+#sheet { z-index: 40; }
+#menus:empty, #sheet:empty { display: none; }
+
+/* bouton commun : lame oblique, comme les pointes du S */
+.btn {
+  position: relative; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+  min-height: 54px; padding: 0 32px;
+  font: italic 800 24px/1 var(--f-titre);
+  color: var(--blanc); text-align: center; text-decoration: none;
+  transition: transform .16s var(--ease-out);
+}
+.btn::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--rouge);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+.btn:active { transform: scale(.95) translateY(2px); }
+.btn.blanc { color: var(--encre); } .btn.blanc::before { background: var(--blanc); }
+.btn.noir::before { background: var(--noir); }
+.btn:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .btn:hover:not(:disabled) { transform: translateY(-2px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

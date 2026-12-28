@@ -36,9 +36,10 @@
     function draw() {
       layout(); g.fillStyle = '#2c7416'; g.fillRect(0, 0, W, H); const rh = R.h / ROWS;
       for (let r = -Math.ceil(R.y / rh) - 1; r * rh + R.y < H; r++) { g.fillStyle = r & 1 ? '#46a32a' : '#3f9a26'; g.fillRect(0, R.y + r * rh, W / 2, rh + 1); g.fillStyle = r & 1 ? '#3f9a26' : '#46a32a'; g.fillRect(W / 2, R.y + r * rh, W / 2, rh + 1); }
-      for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => { const c = { row: r, lane: l }; if (G.isFreeKick(c, 0) || G.isFreeKick(c, 1)) { const b = box(c); g.fillStyle = 'rgba(255,220,85,.26)'; g.fillRect(b[0], b[1], b[2], b[3]); } });
-      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for (let r = 1; r < ROWS; r++) { g.beginPath(); g.moveTo(R.x, R.y + r * rh); g.lineTo(R.x + R.w, R.y + r * rh); g.stroke(); }
-      g.beginPath(); g.moveTo(R.x + R.w / 2, R.y + rh); g.lineTo(R.x + R.w / 2, R.y + R.h - rh); g.stroke();
+      for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => { const c = { row: r, lane: l }; if (G.isFreeKick(c, 0) || G.isFreeKick(c, 1)) { const b = box(c); g.fillStyle = 'rgba(243,154,45,.82)'; g.fillRect(b[0], b[1], b[2], b[3]); } });
+      const zf = S.BOARD.freeKickRows + 1; // zone de coup franc : une seule zone, sans ligne à l'intérieur
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for (let r = zf; r <= ROWS - zf; r++) { g.beginPath(); g.moveTo(R.x, R.y + r * rh); g.lineTo(R.x + R.w, R.y + r * rh); g.stroke(); }
+      g.beginPath(); g.moveTo(R.x + R.w / 2, R.y + zf * rh); g.lineTo(R.x + R.w / 2, R.y + R.h - zf * rh); g.stroke();
       g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.strokeRect(R.x, R.y, R.w, R.h); g.beginPath(); g.moveTo(R.x, R.y + R.h / 2); g.lineTo(R.x + R.w, R.y + R.h / 2); g.stroke(); g.beginPath(); g.arc(R.x + R.w / 2, R.y + R.h / 2, Math.min(R.w * .13, rh * .8), 0, TAU); g.stroke();
       const a = { row: ROWS, lane: 0 }, b = { row: 1, lane: 0 }; zoneText(a, !flip()); zoneText(b, flip()); goalBox(a); goalBox(b);
       if (from.zone >= 0) { const z = box({ row: G.goalRow(from.zone), lane: 0 }); g.fillStyle = 'rgba(255,255,255,' + (.5 * Math.abs(Math.sin(clock * 12))) + ')'; g.fillRect(z[0], z[1], z[2], z[3]); }

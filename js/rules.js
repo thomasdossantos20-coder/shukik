@@ -43,12 +43,13 @@
     let s = '<rect x="12" y="' + m + '" width="' + W + '" height="' + H + '" class="herbe"/>';
     for (let r = 1; r <= R; r++) {
       [-1, 1].forEach(function (l) {
-        const b = { row: r, lane: l }, x = 12 + (l < 0 ? 0 : cw), coin = G.isCorner(b, 0) || G.isCorner(b, 1), cf = G.isFreeKick(b, 0) || G.isFreeKick(b, 1);
-        s += '<rect x="' + x + '" y="' + y(r) + '" width="' + cw + '" height="' + ch + '" class="' + (coin ? 'coin' : cf ? 'cf' : r % 2 ? 'pair' : 'impair') + '"/>';
+        const b = { row: r, lane: l }, x = 12 + (l < 0 ? 0 : cw), cf = G.isFreeKick(b, 0) || G.isFreeKick(b, 1);
+        s += '<rect x="' + x + '" y="' + y(r) + '" width="' + cw + '" height="' + ch + '" class="' + (cf ? 'cf' : r % 2 ? 'pair' : 'impair') + '"/>';
       });
     }
-    for (let r = 0; r <= R; r++) s += '<path class="ligne" d="M12 ' + (m + r * ch) + 'H' + (12 + W) + '"/>';
-    s += '<path class="ligne" d="M' + (12 + cw) + ' ' + m + 'V' + (m + H) + '"/>';
+    const zf = S.BOARD.freeKickRows + 1; // la zone de coup franc : un seul aplat, sans ligne à l'intérieur
+    for (let r = 0; r <= R; r++) if (r === 0 || r === R || (r >= zf && r <= R - zf)) s += '<path class="ligne" d="M12 ' + (m + r * ch) + 'H' + (12 + W) + '"/>';
+    s += '<path class="ligne" d="M' + (12 + cw) + ' ' + (m + zf * ch) + 'V' + (m + H - zf * ch) + '"/>';
     [G.zoneOf(1), G.zoneOf(0)].forEach(function (z) {
       s += '<rect class="zone" x="' + zx + '" y="' + y(z.row) + '" width="' + zw + '" height="' + ch + '"/><text class="tz" x="' + (zx + zw / 2) + '" y="' + (y(z.row) + ch / 2 + 5) + '">SHUKIK-ZONE</text>';
     });
@@ -99,8 +100,7 @@
     { id: 'terrain', t: 'Le terrain', c: function () {
       return '<div class="lv-duo"><figure>' + terrain() + '</figure><dl class="legende">' +
         '<dt><i class="zone"></i>SHUKIK-ZONE</dt><dd>La zone de tir, devant le but. Il faut y amener la balle pour tirer ou obtenir un penalty.</dd>' +
-        '<dt><i class="cf"></i>Zone de coup franc</dt><dd>Les cases autour de la SHUKIK-ZONE.</dd>' +
-        '<dt><i class="coin"></i>Coins</dt><dd>La balle y est placée, à droite ou à gauche, après un corner.' + (S.BOARD.cornersAreFreeKick ? ' On peut aussi y obtenir un coup franc.' : '') + '</dd>' +
+        '<dt><i class="cf"></i>Zone de coup franc</dt><dd>Toute la zone autour de la SHUKIK-ZONE, coins compris. Une carte Faute y vaut un coup franc, et n’importe quel Déplacement fait entrer la balle dans la SHUKIK-ZONE. Après un corner, la balle est posée dans un des deux coins de cette zone.</dd>' +
         '<dt><i class="centre"></i>Rond central</dt><dd>La SHUKIK-BALL y est placée au début de chaque manche et après chaque but.</dd>' +
         '<dt><i class="milieu"></i>Ligne médiane</dt><dd>Elle sépare les deux camps. La carte Hors-jeu ne marche que dans ton propre camp.</dd></dl></div>';
     } },

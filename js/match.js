@@ -343,7 +343,7 @@
     const L = m.L, p = L.player, b = m.g.state.ball, adv = m.noms[1 - p];
     if (m.g.state.extraTime) aide(m, 'temps', 'Sabot vide : on ne pioche plus. Chacun joue les cartes de sa main, ou passe.');
     else if (L.attacking && G.isZone(b, p)) aide(m, 'zone', 'Tu es dans la SHUKIK-ZONE ! Carte Tir : tu tires. Carte Faute : penalty. Ni l\'une ni l\'autre ? Jette une carte.');
-    else if (L.attacking && L.actions.some(a => a.use === 'freekick')) aide(m, 'cf', 'Juste devant la surface, ta carte Faute vaut un coup franc : ton dé contre le sien.');
+    else if (L.attacking && L.actions.some(a => a.use === 'freekick')) aide(m, 'cf', 'Partout autour de la SHUKIK-ZONE, coins compris, ta carte Faute vaut un coup franc : ton dé contre le sien.');
     else if (L.attacking) aide(m, 'attaque', 'Tu as la balle. Les cartes vertes la font avancer jusqu\'à la SHUKIK-ZONE, la case devant le but.');
     else aide(m, 'defense', adv + ' a la balle. Interception, Faute ou Hors-jeu te la rendent. Sinon, jette une carte.');
   }

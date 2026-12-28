@@ -33,11 +33,9 @@
     isCorner: (b, p) => b.row === G.goalRow(p) && b.lane !== 0,
     // distance jusqu'à la ligne de la surface attaquée par p
     dist: (b, p) => b.row === 0 ? G.N() : Math.abs(G.goalRow(p) - b.row),
+    // zone de coup franc : tout ce qui entoure la surface attaquée par p, coins compris. Une zone, une règle.
     isFreeKick: function (b, p) {
-      if (b.row === 0) return false;
-      if (G.isCorner(b, p)) return !!S.BOARD.cornersAreFreeKick;
-      const d = G.dist(b, p);
-      return d >= 1 && d <= S.BOARD.freeKickRows;
+      return b.row !== 0 && !G.isZone(b, p) && G.dist(b, p) <= S.BOARD.freeKickRows;
     },
     // la balle est-elle dans le camp défendu par p ?
     inCampOf: function (b, p) {

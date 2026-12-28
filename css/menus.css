@@ -284,7 +284,7 @@
 .lv-duo figure { margin: 0; }
 .lv-duo.passe { border-top: 3px solid var(--noir); padding: 16px 0; align-items: center; }
 .terrain { display: block; width: 100%; max-height: 74dvh; }
-.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: #f39a2d; } .terrain .coin { fill: var(--c-horsjeu); }
+.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: #f39a2d; }
 .terrain .zone { fill: var(--rouge); stroke: var(--blanc); stroke-width: 4; }
 .terrain .ligne { stroke: rgb(255 255 255 / .75); stroke-width: 2; }
 .terrain .milieu { stroke: var(--blanc); stroke-width: 4; } .terrain .rond { fill: none; stroke: var(--blanc); stroke-width: 4; }
@@ -295,7 +295,7 @@
 .terrain .pt { fill: var(--noir); } .terrain .tp { fill: var(--blanc); font: 700 15px var(--f-texte); text-anchor: middle; }
 .legende { margin: 0; } .legende dt { font: italic 800 20px/1.1 var(--f-titre); display: flex; align-items: center; gap: 8px; } .legende dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.35; }
 .legende i { width: 20px; height: 20px; flex: none; border: 3px solid var(--noir); }
-.legende .zone { background: var(--rouge); } .legende .cf { background: #f39a2d; } .legende .coin { background: var(--c-horsjeu); } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
+.legende .zone { background: var(--rouge); } .legende .cf { background: #f39a2d; } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
 .lances { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
 .lances li { display: grid; grid-template-columns: 1.75fr auto 1fr 84px; align-items: center; gap: 8px; background: var(--craie); padding: 8px 0 8px 10px; }
 .lances span { display: flex; align-items: center; gap: 5px; } .lances .contre { font-size: 14px; }

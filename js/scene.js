@@ -489,14 +489,16 @@
       };
       const arc = (cx, cz, r, a0, a1, w) => { const n = 40; for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), o = r + w / 2, k = r - w / 2; q.quad([cx + Math.cos(b) * k, Y, cz + Math.sin(b) * k], [cx + Math.cos(b) * o, Y, cz + Math.sin(b) * o], [cx + Math.cos(a) * o, Y, cz + Math.sin(a) * o], [cx + Math.cos(a) * k, Y, cz + Math.sin(a) * k], '#fff'); } };
       const TH = .17, th = .11, soft = '#dff3d2';
-      for (let r = 1; r < ROWS; r++) if (r !== N) line(-W / 2, L / 2 - r * D, W / 2, L / 2 - r * D, th, soft);
-      line(0, L / 2 - D, 0, -L / 2 + D, th, soft);
+      const ZF = S.BOARD.freeKickRows + 1; // profondeur de la zone de coup franc, ligne de la surface comprise
+      for (let r = ZF + 1; r < ROWS - ZF; r++) if (r !== N) line(-W / 2, L / 2 - r * D, W / 2, L / 2 - r * D, th, soft);
+      line(0, L / 2 - ZF * D, 0, -L / 2 + ZF * D, th, soft);
       line(-W / 2, 0, W / 2, 0, TH);
       line(-W / 2, -L / 2, W / 2, -L / 2, TH); line(-W / 2, L / 2, W / 2, L / 2, TH); line(-W / 2, -L / 2, -W / 2, L / 2, TH); line(W / 2, -L / 2, W / 2, L / 2, TH);
       arc(0, 0, 2.6, 0, TAU, TH); arc(0, 0, .16, 0, TAU, .3);
       [-1, 1].forEach(s => {
         const z = s * L / 2, zi = z - s * D;
         line(-ZW / 2, z, -ZW / 2, zi, TH * 1.25); line(ZW / 2, z, ZW / 2, zi, TH * 1.25); line(-ZW / 2, zi, ZW / 2, zi, TH * 1.25);
+        line(-W / 2, z - s * ZF * D, W / 2, z - s * ZF * D, TH, '#ffffff'); // bord de la zone de coup franc
         [-1, 1].forEach(k => { const a = s > 0 ? (k > 0 ? Math.PI : 1.5 * Math.PI) : (k > 0 ? Math.PI / 2 : 0); arc(k * W / 2, z, 1.2, a, a + Math.PI / 2, .13); });
       });
       const lines = new T.Mesh(q.build(), chalk); lines.receiveShadow = false; lines.renderOrder = 2; scene.add(lines);
@@ -516,8 +518,8 @@
         const mt = new T.MeshBasicMaterial({ map: zt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
         const mm = new T.Mesh(new T.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mt); mm.position.set(c.x, .008, c.z); mm.rotation.y = p ? Math.PI : 0; mm.renderOrder = 1; scene.add(mm); zoneMats.push(mt);
       });
-      // zone de coup franc : hachures jaunes légères
-      const ft = cv(128, 128, function (g) { g.fillStyle = 'rgba(255,220,85,.20)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,232,120,.34)'; g.lineWidth = 15; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 64 - 20, 148); g.lineTo(i * 64 + 148 - 20, -20); g.stroke(); } }, { repeat: true });
+      // zone de coup franc : un seul aplat autour de la surface, coins compris
+      const ft = cv(128, 128, function (g) { g.fillStyle = 'rgba(247,160,45,.60)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,205,110,.42)'; g.lineWidth = 15; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 64 - 20, 148); g.lineTo(i * 64 + 148 - 20, -20); g.stroke(); } }, { repeat: true });
       const fq = new Geo();
       for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => {
         const c = { row: r, lane: l }; if (!S.geo.isFreeKick(c, 0) && !S.geo.isFreeKick(c, 1)) return; const k = cellRect(c), y = .006, u = 1 / 2.6;

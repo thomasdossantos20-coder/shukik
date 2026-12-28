@@ -31,12 +31,12 @@
     if (!p || !p.then || turbo) return Promise.resolve();
     return new Promise(r => { const t = setTimeout(r, ms); const f = () => { clearTimeout(t); r(); }; p.then(f, f); });
   }
-  const DELAI = { move: 3500, shot: 5000, goal: 7500, saved: 5500, dice: 6000, cornerWon: 6000, shootoutShot: 7500, over: 5500 };
+  const DELAI = { move: 3500, shot: 5000, goal: 8500, saved: 5500, dice: 6000, cornerWon: 6000, shootoutShot: 7500, over: 5500 };
   const jouerScene = ev => turbo ? Promise.resolve() : garde(scene('play', ev), DELAI[ev.type] || 2500);
 
   /* La scène envoie « shukik:cue » à l'instant exact (frappe, filet, sifflet...) : les sons
      et les bandeaux s'y calent. Sans repère (secours), son joué par l'événement. */
-  const SONS = ['frappe', 'suspense', 'but', 'arret', 'sifflet', 'sifflet_fin', 'des', 'interception', 'corner', 'carton', 'passe', 'transversale', 'poteau', 'victoire', 'zone', 'plongeon'];
+  const SONS = ['frappe', 'suspense', 'but', 'arret', 'sifflet', 'sifflet_fin', 'des', 'interception', 'corner', 'carton', 'passe', 'transversale', 'poteau', 'victoire', 'zone', 'plongeon', 'siu'];
   let reperes = false, guets = [];
   addEventListener('shukik:cue', e => {
     if (!cur || turbo) return;
@@ -551,7 +551,7 @@
           annoncer(m, 'But de ' + nom + ' ! ' + ev.score[0] + ' à ' + ev.score[1]);
           m.score = ev.score.slice(); q.sc[p].textContent = m.score[p]; FX.claquer(q.sc[p], 3); humeur(m, p, 'joie'); humeur(m, 1 - p, 'triste');
           FX.vibrer([60, 40, 120]); // la célébration en 3D respire, puis la case « But ! » s'abat
-          await feterBut(m, p, ev.score, { attente: S.Scene && S.Scene.kind === '3d' ? 900 : 260, tenir: 1550 });
+          await feterBut(m, p, ev.score, { attente: S.Scene && S.Scene.kind === '3d' ? 2550 : 260, tenir: 1550 });
         };
         await Promise.all([sc, fete()]);
         humeur(m, 0); humeur(m, 1);
@@ -870,7 +870,6 @@
     };
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });
-    if (S.Avatar) opt.players.forEach((j, i) => { if (j.avatar) S.Avatar.precharger(j.avatar, i); });
     construire(m); vitesse(m);
     scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }

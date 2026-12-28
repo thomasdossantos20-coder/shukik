@@ -3,7 +3,7 @@
    animé avec Blender (voir outils/blender/).
    S.Avatar.presets('f'|'m') -> cfg[]      S.Avatar.random('f'|'m', saufCoupe) -> cfg
    S.Avatar.img(cfg, {team:0|1, mood:'normal'|'joie'|'triste', cadre:'visage'?}) -> chaîne HTML
-   S.Avatar.precharger(cfg, team)  -> les trois humeurs, en petit
+   S.Avatar.precharger(cfg, team)  -> les trois humeurs, et la joie en grand
    cadre:'visage' : gros plan léger, pour les petites tailles (moins de 80 px)
    cfg = { genre, coupe, num } ; fichiers : assets/avatars/<genre>-<coupe>-<équipe>-<humeur>[-p].webp
    ===================================================================== */
@@ -28,7 +28,9 @@
   }
   const garde = {}; // évite un trou à l'écran quand l'humeur change
   function precharger(cfg, team) {
-    HUMEURS.forEach(function (h) { const u = src(cfg, { team: team, mood: h, cadre: 'visage' }); if (!garde[u]) { garde[u] = new Image(); garde[u].src = u; } });
+    const voir = function (u) { if (!garde[u]) { garde[u] = new Image(); garde[u].src = u; } };
+    HUMEURS.forEach(function (h) { voir(src(cfg, { team: team, mood: h, cadre: 'visage' })); });
+    voir(src(cfg, { team: team, mood: 'joie' })); // la case « But ! »
   }
   function random(g, sauf) { const l = presets(g).filter(function (p) { return p.coupe !== sauf; }); return l[Math.floor(Math.random() * l.length)]; }
 

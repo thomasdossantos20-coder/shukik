@@ -547,8 +547,8 @@
           await quand('but', sc, 250); exciter(1); vivant(m); // la balle est au fond : le score claque
           annoncer(m, 'But de ' + nom + ' ! ' + ev.score[0] + ' à ' + ev.score[1]);
           m.score = ev.score.slice(); q.sc[p].textContent = m.score[p]; FX.claquer(q.sc[p], 3); humeur(m, p, 'joie'); humeur(m, 1 - p, 'triste');
-          FX.vibrer([60, 40, 120]); await FX.wait(S.Scene ? 640 : 0); vivant(m); // puis la célébration, avec le bandeau
-          await bande(m, 'But !', { ton: 'rouge', sous: nom + ' marque', duree: 1300, rayons: !S.Scene });
+          FX.vibrer([60, 40, 120]); // la célébration en 3D respire, puis la case « But ! » s'abat
+          await feterBut(m, p, ev.score, { attente: S.Scene && S.Scene.kind === '3d' ? 900 : 260, tenir: 1550 });
         };
         await Promise.all([sc, fete()]);
         humeur(m, 0); humeur(m, 1);
@@ -604,7 +604,7 @@
       case 'shootoutShot': {
         const but = ev.result === 'goal', n = but ? 'but' : 'arret', sc = jouerScene(ev);
         m.tirs = ev.shots; sonEv(n);
-        await Promise.all([sc, quand(n, sc, 0).then(() => { tableauTirs(m, p); annoncer(m, (but ? 'But de ' : 'Raté pour ') + nom + '. ' + ev.tally[0] + ' à ' + ev.tally[1]); FX.vibrer(but ? [40, 30, 80] : 30); return bande(m, but ? 'But !' : ev.result === 'corner' ? 'Détourné !' : 'Arrêt !', { ton: but ? 'rouge' : ev.result === 'corner' ? 'corner' : 'arret', sous: nom, duree: 1000 }); })]);
+        await Promise.all([sc, quand(n, sc, 0).then(() => { tableauTirs(m, p); annoncer(m, (but ? 'But de ' : 'Raté pour ') + nom + '. ' + ev.tally[0] + ' à ' + ev.tally[1]); FX.vibrer(but ? [40, 30, 80] : 30); return but ? feterBut(m, p, ev.tally, { attente: 160, tenir: 1050 }) : bande(m, but ? 'But !' : ev.result === 'corner' ? 'Détourné !' : 'Arrêt !', { ton: but ? 'rouge' : ev.result === 'corner' ? 'corner' : 'arret', sous: nom, duree: 1000 }); })]);
         break;
       }
 
@@ -631,6 +631,11 @@
 
       default: await jouerScene(ev);
     }
+  }
+
+  function feterBut(m, p, score, o) {
+    const a = S.Avatar && m.opt.players[p].avatar;
+    return FX.but(Object.assign({ nom: m.noms[p], equipe: p, score: score, avatar: a ? S.Avatar.img(a, { team: p, mood: 'joie' }) : '', lettre: i => { son(i === 4 ? 'impact_fin' : 'impact'); if (i === 4) FX.vibrer(50); } }, o));
   }
 
   function temps(m) {

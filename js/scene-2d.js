@@ -91,7 +91,7 @@
       steal: async e => { if (e.how !== 'steal') { await arbitrer(e.how === 'foul' ? 'faute' : 'horsjeu', 'sifflet', e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; return; } cue('interception'); from.flash = 1; await ban(e.how === 'steal' ? 'INTERCEPTION !' : e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'steal' ? '#8a55ff' : e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; },
       shot: async e => { cue('frappe'); from.flash = 1; shot = true; const v0 = ball.v, v1 = lerp(v0, goalV(e.player), .55); from.ban = { txt: 'TIR !', t: 0, c: '#cc0000' }; await T(.75, k => { ball.v = lerp(v0, v1, outC(k)); ball.s = 1 + .8 * outC(k); ball.a += .3; }); from.ban = null; await T(.25); },
       saveChance: async () => { cue('suspense'); await T(.2); },
-      goal: async e => { await strike(e.player, (Math.random() < .5 ? -1 : 1) * .09); cue('but'); from.flash = 1; await ban('BUT !', 1.7, e.player ? C.bleu : '#fff', e.player ? '#fff' : C.encre); shot = false; cell = { row: 0, lane: 0 }; poss = 1 - e.player; place(); },
+      goal: async e => { await strike(e.player, (Math.random() < .5 ? -1 : 1) * .09); cue('but'); from.flash = 1; await T(1.7); /* la case « But ! » est dessinée par S.FX.but */ shot = false; cell = { row: 0, lane: 0 }; poss = 1 - e.player; place(); },
       saved: async e => { await strike(1 - e.player, e.how === 'deflect' ? .2 : 0); cue('arret'); from.flash = 1; await ban(e.how === 'deflect' ? 'DÉTOURNÉ !' : 'ARRÊT !', 1, e.how === 'deflect' ? '#ff7a1e' : '#0048ad'); shot = false; if (e.ball) { cell = { row: e.ball.row, lane: e.ball.lane }; poss = e.player; } else cell = { row: G.goalRow(1 - e.player), lane: 0 }; place(); },
       cornerWon: async e => { if (e.how !== 'card') { await strike(e.player, .2); cue('arret'); } from.dice = null; poss = e.player; cell = { row: G.goalRow(e.player), lane: 0 }; place(); await ban('CORNER !', .8, '#ff7a1e'); },
       cornerPlaced: async e => { poss = e.player; await fly(e.ball, .6, .45); },
@@ -100,7 +100,7 @@
       yellow: async () => { await arbitrer('jaune', 'carton', 'CARTON JAUNE', .95, '#ffd900', C.encre); }, red: async () => { await arbitrer('rouge', 'carton', 'CARTON ROUGE', 1.05, C.rouge); },
       halfEnd: async e => { await arbitrer('fin', 'sifflet', e.half === 1 ? 'MI-TEMPS' : 'COUP DE SIFFLET', 1.1, C.noir); },
       shootoutStart: async () => { await ban('TIRS AU BUT', 1, C.noir); },
-      shootoutShot: async e => { await strike(e.player, e.result === 'goal' ? .09 : 0); cue(e.result === 'goal' ? 'but' : 'arret'); await ban(e.result === 'goal' ? 'BUT !' : 'RATÉ !', 1.1, e.result === 'goal' ? (e.player ? C.bleu : '#fff') : '#0048ad', e.result === 'goal' && !e.player ? C.encre : '#fff'); from.dice = null; place(); },
+      shootoutShot: async e => { await strike(e.player, e.result === 'goal' ? .09 : 0); cue(e.result === 'goal' ? 'but' : 'arret'); if (e.result === 'goal') await T(1.1); else await ban('RATÉ !', 1.1, '#0048ad', '#fff'); from.dice = null; place(); },
       over: async e => { cue('victoire'); from.dice = null; from.flash = 1; await ban(e.winner ? 'VICTOIRE DES BLEUS' : 'VICTOIRE DES BLANCS', 2.2, e.winner ? C.bleu : '#fff', e.winner ? '#fff' : C.encre); }
     };
     function pump() {

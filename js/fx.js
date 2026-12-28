@@ -151,6 +151,66 @@
     anim(r, [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: .85, transform: 'scale(1.1)', offset: .2 }, { opacity: 0, transform: 'scale(1)' }], { duration: 620, easing: 'ease-out' }).then(() => r.remove());
   }
 
+  /* ---------- BUT ! ----------
+     Image d'impact en noir et blanc, gerbe d'étincelles, puis case de manga aux couleurs de l'équipe :
+     le buteur surgit, les lettres claquent une à une.
+     o : { nom, equipe:0|1, avatar:HTML, score:[a,b], attente (ms avant la case), tenir (ms), lettre() à chaque lettre } */
+  function but(o) {
+    if (turbo || !couche) return vite();
+    const d = mettre('fx-but eq' + o.equipe), W = innerWidth, H = innerHeight, calme = reduit.matches;
+    const el = (cls, p) => { const e = document.createElement('div'); e.className = cls; (p || d).appendChild(e); return e; };
+    if (!calme) {
+      const choc = el('fb-choc');
+      wait(85).then(() => { choc.classList.add('neg'); return wait(75); }).then(() => choc.remove());
+      gerbe(d, o.equipe, W, H);
+      const onde = el('fb-onde'); anim(onde, [{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 620, delay: 120 }).then(() => onde.remove());
+    }
+    return wait(o.attente || 0).then(() => {
+      if (!d.isConnected) return;
+      const c = el('fb-case'), fond = el('fb-fond', c); el('fb-rayons', fond); el('fb-trame', fond);
+      const v = el('fb-vitesse', fond), p = el('fb-buteur', c); p.innerHTML = o.avatar || '';
+      const t = el('fb-mot', c), l = Array.from('BUT\u202f!').map(x => { const s = document.createElement('b'); s.textContent = x; t.appendChild(s); return s; });
+      const n = el('fb-nom', c), b = document.createElement('b'), s = document.createElement('strong'); b.textContent = o.nom; s.textContent = o.score ? o.score[0] + ' - ' + o.score[1] : ''; n.append(b, s);
+      anim(c, [{ transform: 'translateX(-112%) skewX(-14deg)' }, { transform: 'translateX(2%) skewX(3deg)', offset: .75 }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.9,.3,1)' });
+      anim(p, [{ transform: 'translateX(70%) scale(1.25)', opacity: 0 }, { transform: 'translateX(-3%) scale(1.02)', opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 90 }).then(() => anim(p, [{ transform: 'none' }, { transform: 'translateX(-2.5%) scale(1.035)' }], { duration: 1500, easing: 'linear' }));
+      anim(v, [{ transform: 'translateX(-30%)' }, { transform: 'translateX(12%)' }], { duration: 1900, easing: 'linear' });
+      l.forEach((x, i) => {
+        x.style.opacity = 0;
+        wait(200 + i * 95).then(() => {
+          x.style.opacity = ''; if (o.lettre) o.lettre(i); secouer(i === l.length - 1 ? 11 : 6);
+          return anim(x, [{ transform: 'scale(3.4) rotate(' + (i % 2 ? 14 : -16) + 'deg)', opacity: 0 }, { transform: 'scale(.86) rotate(' + (i % 2 ? -5 : 4) + 'deg)', opacity: 1, offset: .55 }, { transform: 'rotate(' + [-5, 3, -3, 0, 7][i] + 'deg)', opacity: 1 }], { duration: 230, easing: 'ease-out' });
+        });
+      });
+      anim(n, [{ transform: 'translateX(-60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: 640 });
+      return wait(o.tenir || 1500).then(() => {
+        // la sortie se joue pendant que la partie continue
+        anim(c, [{ transform: 'none' }, { transform: 'translateX(114%) skewX(-12deg)' }], { duration: 230, easing: file }).then(() => d.remove());
+      });
+    });
+  }
+  // étincelles et confettis sur une seule toile ; elle s'arrête d'elle-même
+  function gerbe(parent, equipe, W, H) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'), k = Math.min(devicePixelRatio || 1, 1.5); if (!g) return;
+    c.className = 'fb-toile'; c.width = W * k; c.height = H * k; parent.appendChild(c);
+    const T = equipe ? ['#2f8bff', '#0b4bd8', '#ffffff', '#ffdc55'] : ['#ffffff', '#f40612', '#ffdc55', '#0a0a0c'], P = [], n = Math.min(150, Math.round(W * H / 3600)), m = Math.min(W, H);
+    for (let i = 0; i < n; i++) {
+      const cf = i % 3 > 0, a = cf ? -Math.PI / 2 + (Math.random() - .5) * 1.1 : Math.random() * 6.28, s = m * (cf ? 1.5 + Math.random() * 1.6 : 1.2 + Math.random() * 2.2), x = cf ? (i % 2 ? 0 : W) : W / 2;
+      P.push({ cf: cf, x: x, y: cf ? H * .72 : H * .36, vx: cf ? (i % 2 ? 1 : -1) * s * (.25 + Math.random() * .5) : Math.cos(a) * s, vy: Math.sin(a) * s * (cf ? 1 : .8), l: cf ? 1.6 + Math.random() : .35 + Math.random() * .4, t: 0, c: T[i % T.length], r: Math.random() * 6, w: (Math.random() - .5) * 14, d: 5 + Math.random() * 7 });
+    }
+    let avant = now();
+    (function pas() {
+      if (!c.isConnected) return;
+      const ici = now(), dt = Math.min(.05, (ici - avant) / 1000) * taux(); avant = ici; let vivant = false; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+      P.forEach(p => {
+        p.t += dt; if (p.t > p.l) return; vivant = true; const f = Math.exp(-dt * (p.cf ? 1.5 : 3.2)); p.vx *= f; p.vy = p.vy * f + (p.cf ? 900 : 200) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.w * dt;
+        g.globalAlpha = Math.min(1, (p.l - p.t) * 4); g.fillStyle = p.c;
+        if (p.cf) { g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(p.r * 1.7)); g.fillRect(-p.d / 2, -p.d * .8, p.d, p.d * 1.6); g.restore(); }
+        else { const v = Math.hypot(p.vx, p.vy) || 1, L = Math.min(m * .16, v * .10), x = p.vx / v, y = p.vy / v; g.beginPath(); g.moveTo(p.x + x * L, p.y + y * L); g.lineTo(p.x - y * 3, p.y + x * 3); g.lineTo(p.x - x * L * .4, p.y - y * L * .4); g.lineTo(p.x + y * 3, p.y - x * 3); g.fill(); }
+      });
+      if (vivant) requestAnimationFrame(pas); else c.remove();
+    })();
+  }
+
   /* ---------- secousse, vibration, claquement ---------- */
   function secouer(force) {
     const el = document.getElementById('stage');
@@ -172,7 +232,7 @@
 
   S.FX = {
     monter: monter, vider: vider, wait: wait, anim: anim, voler: voler, montrer: montrer, impact: impact,
-    bandeau: bandeau, rayons: rayons, secouer: secouer, vibrer: vibrer, claquer: claquer, punch: punch,
+    bandeau: bandeau, but: but, rayons: rayons, secouer: secouer, vibrer: vibrer, claquer: claquer, punch: punch,
     vitesse: k => regler(() => { base = k; }),
     elan: k => { if (elan !== k) regler(() => { elan = k; }); },
     geler: b => { if (gele !== b) regler(() => { gele = b; }); },

@@ -374,6 +374,9 @@
       blown: P({ sp: 34, hx: -10, aR: [80, 34, 20], aL: [84, 34, 20], lR: [66, 18, 30], lL: [54, 18, 40] }),
       tackle: P({ rx: -58, sp: 26, st: 14, hx: 18, aR: [-58, 40, 8], aL: [14, 78, 24], lR: [34, 4, 6, 20], lL: [38, 30, 104, 0] }),
       tumble: P({ rx: 40, sp: 22, hx: -20, aR: [96, 40, 30], aL: [84, 48, 30], lR: [-30, 12, 60, -30], lL: [30, 12, 80, -20] }),
+      saut: P({ sp: -4, hx: -6, aR: [118, 34, 46], aL: [118, 34, 46], lR: [26, 12, 58, -30], lL: [-6, 12, 66, -36] }),
+      siu: P({ sp: -13, hx: -14, aR: [-34, 32, 3], aL: [-34, 32, 3], lR: [3, 25, 5], lL: [3, 25, 5] }), // jambes écartées, bras jetés vers le bas et l'arrière
+      siuBas: P({ sp: 10, hx: -16, aR: [-46, 36, 8], aL: [-46, 36, 8], lR: [32, 27, 54, 16], lL: [32, 27, 54, 16] }),
       sad: P({ sp: 26, hx: 34, aR: [10, 8, 12], aL: [10, 8, 12], lR: [4, 7, 8], lL: [4, 7, 8] }),
       sadHands: P({ sp: 4, hx: 14, aR: [140, 42, 128], aL: [140, 42, 128], lR: [4, 9, 8], lL: [0, 9, 8] }),
       knees: P({ rx: -6, sp: -12, hx: -8, aR: [34, 112, 22], aL: [34, 112, 22], lR: [22, 18, 124, -40], lL: [22, 18, 124, -40] }),
@@ -1015,9 +1018,9 @@
     }
     const arcTo = (s, a, b, h) => q => { const r = a.clone().lerp(b, q); r.y += Math.sin(q * Math.PI) * h; return r; };
 
-    let lastV = -1;
+    let lastV = -1, buts = 0; // le premier but de la partie a toujours droit au saut
     async function doGoal(cx, ev) {
-      const p = ev.player, s = await ensureShot(cx, p, ev.how), F = s.F, gk = s.gk, sd = s.side; let v = Math.floor(Math.random() * 3); if (v === lastV) v = (v + 1) % 3; if (api3._variant != null) v = api3._variant; lastV = v;
+      const p = ev.player, s = await ensureShot(cx, p, ev.how), F = s.F, gk = s.gk, sd = s.side; let v = Math.floor(Math.random() * 3); if (v === lastV) v = (v + 1) % 3; const saut = ev.how !== 'shootout' && (buts++ === 0 || Math.random() < .5); if (api3._variant != null) v = api3._variant % 3; lastV = v;
       const end = [[sd * (GW / 2 - .55), GH - .5, -1.25], [sd * (GW / 2 - .45), .34, -1.9], [sd * .35, 1.75, -1.85]][v], a = ball.pos.clone(), b = F.v(end[0], end[1], end[2]), wall = s.kind === 'freekick' ? 1.6 : [.55, .05, .12][v], path = arcTo(s, a, b, wall);
       ball.spin.set(-30, 12 * sd, 0); gk.loop = null; const gx0 = F.lx({ x: gk.x });
       const gd = v === 2 ? 0 : sd; // plongeon trop court, ou gardien soufflé
@@ -1038,7 +1041,7 @@
       cx.T(.10, e => { ball.pos.lerpVectors(b, b2, e); }, outC).then(() => { ball.spin.set(-6, 0, 0); const y0 = ball.pos.y; const z2 = F.v(end[0] * .97, BR, -1.6); const f0 = ball.pos.clone(); cx.T(.55, e => { ball.pos.lerpVectors(f0, z2, e); ball.pos.y = lerp(y0, BR, e * e); }, lin); });
       await cx.wait(.66 * DUR); trail.on = false;
       // célébration
-      celeb = { p: p, v: v }; await celebrate(cx, s, v);
+      const c = saut && api3._variant == null || api3._variant === 3 ? 3 : v; celeb = { p: p, v: c }; await celebrate(cx, s, c);
     }
     async function celebrate(cx, s, v) {
       const F = s.F, st = s.st, mates = s.a.filter(c => c !== st), sd = s.side, ang = sd * .55; st.loop = null; st.y = 0; st.air = false; s.d.forEach(c => { c.vis = true; c.loop = loopOf(() => POSE.sadHands); });
@@ -1047,14 +1050,28 @@
       s.d.forEach((c, i) => F.put(c, [-6, 5.4, -2.6][i], [6.4, 5.2, 3][i], [.4, -.3, 0][i])); F.put(s.gk, 0, .7, 0); s.gk.y = 0; s.gk.air = false; s.gk.loop = loopOf(() => POSE.sad); setPose(s.gk, POSE.sad);
       const q = F.v(x, 0, z); focus.copy(q); tuft.position.copy(q);
       confetti(F.v(x, 5, z + 1), 80, 4.5, 6); exciteTo = 1;
-      const a0 = -sd * .62, a1 = sd * .38, dur = 1.45 * DUR, low = v === 1 ? .55 : .62, rad = v === 1 ? 3.5 : 3.9;
-      F.cam(t => { const k = outC(Math.min(1, t / 1.9)), a = yaw + lerp(a0, a1, k), X = F.lx({ x: st.x }), Z = F.lz({ z: st.z }), y = v === 1 ? 1.05 : 1.62 + st.y * .7; return { p: [X + Math.sin(a) * (rad - k * .5), low + k * .25, Z + Math.cos(a) * (rad - k * .5)], t: [X - vx * .3, y, Z - vz * .3], hf: 40, vf: 42, roll: sd * 5 * (1 - k) }; }, 0);
+      const a0 = -sd * .62, a1 = v === 3 ? 0 : sd * .38, dur = (v === 3 ? 1.95 : 1.45) * DUR, low = v === 1 ? .55 : v === 3 ? .42 : .62, rad = v === 1 ? 3.5 : v === 3 ? 5 : 3.9;
+      F.cam(t => { const k = outC(Math.min(1, t / 1.9)), a = yaw + lerp(a0, a1, k), X = F.lx({ x: st.x }), Z = F.lz({ z: st.z }), y = v === 1 ? 1.05 : v === 3 ? 1.3 + st.y * .5 : 1.62 + st.y * .7; return { p: [X + Math.sin(a) * (rad - k * .5), low + k * .25, Z + Math.cos(a) * (rad - k * .5)], t: [X - vx * .3, y, Z - vz * .3], hf: 40, vf: 42, roll: sd * 5 * (1 - k) }; }, 0);
       radial(() => _c.set(st.x, 1.7 + st.y, st.z), .8, { inner: .42, a: .7, n: 60 });
       s.mates = mates;
       if (v === 0) await cx.T(dur, (e, k) => { st.ph += .23; const w = 86 + Math.sin(k * 9) * 5; F.put(st, x + vx * 5.4 * dur * k, z + vz * 5.4 * dur * k, yaw + Math.sin(k * 5) * .10); setPose(st, runPose(k * dur * 14, { sp: 6, aR: [14, w, 6], aL: [14, w, 6] })); st.pose[6] = Math.sin(k * 5) * 14; });
       else if (v === 1) await cx.T(dur, (e, k) => { const g = outC(k); F.put(st, x + vx * 5.2 * g, z + vz * 5.2 * g, yaw); setPose(st, k < .22 ? mix(runPose(k * 20), POSE.knees, smooth(k / .22)) : POSE.knees); st.pose[10] += Math.sin(k * 22) * 5; st.pose[13] += Math.sin(k * 22) * 5; if (k > .2 && k < .7 && Math.random() < .5) burst(_c.set(st.x, .1, st.z).clone(), F.dir(-vx, .6, -vz), 2, ['#58b532', '#fff', C.noir], 5); });
+      else if (v === 3) { // course, saut avec un tour complet, réception bras ouverts pendant que le stade crie
+        const t1 = .30, t2 = .66; let pose = false;
+        await cx.T(dur, (e, k) => {
+          const g = Math.min(1, k / t2), d = 3.2 * g; let tour = 0;
+          if (k < t1) { const q = k / t1; setPose(st, mix(runPose(k * dur * 15), POSE.crouch, smooth(clamp((q - .72) / .28, 0, 1)))); st.y = 0; st.air = false; }
+          else if (k < t2) { const j = (k - t1) / (t2 - t1); st.air = true; st.y = Math.sin(j * Math.PI) * 1.05; tour = smooth(j) * TAU; setPose(st, j < .55 ? mix(POSE.crouch, POSE.saut, outC(Math.min(1, j * 3))) : mix(POSE.saut, POSE.siuBas, smooth((j - .55) / .45))); }
+          else {
+            const j = clamp((k - t2) / .13, 0, 1); st.air = false; st.y = 0; setPose(st, mix(POSE.siuBas, POSE.siu, outC(j)));
+            if (!pose) { pose = true; cue('siu'); bump(.42); flash(.45, .12); radial(() => _c.set(st.x, 1.5, st.z), .9, { inner: .44, a: .8, n: 80 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 22, ['#58b532', '#2c7416', '#fff'], 5); confetti(F.v(x + vx * d, 5, z + vz * d), 50, 4, 6); }
+          }
+          F.put(st, x + vx * d, z + vz * d, yaw + tour);
+        });
+        st.y = 0; st.air = false;
+      }
       else await cx.T(dur, (e, k) => { const g = Math.min(1, k / .28); F.put(st, x + vx * 1.8 * g, z + vz * 1.8 * g, yaw); if (k < .28) setPose(st, mix(runPose(k * 22), POSE.crouch, smooth(clamp((g - .5) * 2, 0, 1)))); else { const j = (k - .28) / .72; setPose(st, mix(POSE.crouch, POSE.fist, outC(Math.min(1, j * 3.2)))); st.air = true; st.y = Math.sin(Math.pow(j, .62) * Math.PI) * 1.25; if (j > .97) { st.air = false; st.y = 0; } } });
-      if (v === 0) st.loop = loopRun(F.s * vx * 4, F.s * vz * 4, { sp: 6, aR: [14, 88, 6], aL: [14, 88, 6] }); else st.loop = loopOf(v === 1 ? () => POSE.knees : cheerPose);
+      if (v === 0) st.loop = loopRun(F.s * vx * 4, F.s * vz * 4, { sp: 6, aR: [14, 88, 6], aL: [14, 88, 6] }); else st.loop = loopOf(v === 1 ? () => POSE.knees : v === 3 ? () => POSE.siu : cheerPose);
     }
 
     async function doSaved(cx, ev) {
@@ -1240,7 +1257,7 @@
     };
     // après l'événement : rester en cinéma (hold) ou revenir au plateau
     const HOLD = { shot: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutStart: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1 };
-    const MAX = { goal: 4.2, saved: 3.2, cornerWon: 3.6, shootoutShot: 4.2, over: 3.4, dice: 2.6, halfEnd: 2.4 };
+    const MAX = { goal: 5.2, saved: 3.2, cornerWon: 3.6, shootoutShot: 4.2, over: 3.4, dice: 2.6, halfEnd: 2.4 };
     const AFTER = { goal: ev => { bcell = { row: 0, lane: 0 }; poss = 1 - ev.player; }, saved: ev => { if (ev.ball) { bcell = { row: ev.ball.row, lane: ev.ball.lane }; poss = ev.player; } } };
 
     function pump() {
@@ -1324,7 +1341,7 @@
     const api3 = {
       kind: '3d', el: el,
       setMode(m) { if (m === mode) { start(); return; } const was = mode; mode = m; resize(); if (m === 'off') { if (cxCur) cxCur.flush(); if (raf) cancelAnimationFrame(raf); raf = 0; return; } if (m === 'menu') { abort(); clearTargets(); fx.length = 0; menuStart(); } else if (m === 'match') { if (view === 'menu' || was === 'menu') { ballToCell(); goBoard(RM ? 0 : 1.2); } } start(); },
-      reset(b) { abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
+      reset(b) { buts = 0; abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
       setView(p) { p = p ? 1 : 0; if (p === view0) return Promise.resolve(); view0 = p; tm.forEach(g => { g.chev.rotation.y = p ? Math.PI : 0; }); const b = p ? Math.PI : 0, d = RM ? .01 : .85; if (view !== 'board' || asleep()) { az = b; azA = null; return Promise.resolve(); } azA = { t: 0, d: d, a: az, b: b }; return new Promise(r => setTimeout(r, d * 1000 / speed)); },
       setInsets(i) { insets = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; fit = null; resize(); },
       setTargets: setTargets, clearTargets: clearTargets, setPossession: setPoss, play: play,

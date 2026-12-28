@@ -278,3 +278,6 @@
   .m-desc, .avec-carte .m-desc { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-traits { display: none; } }
+/* pendant la case « But ! », la consigne laisse la place aux lettres */
+.m-info, .m-aide { transition: opacity .12s; }
+body:has(.fb-case) .m-info, body:has(.fb-case) .m-aide { opacity: 0; }

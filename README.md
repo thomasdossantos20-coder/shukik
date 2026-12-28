@@ -19,7 +19,7 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/arbitre.js` | L'arbitre et le juge de touche animés |
 | `js/audio.js` | Les bruitages, les voix et la musique |
 | `assets/cards/` | Les cartes |
-| `assets/avatars/`, `assets/arbitre/` | Les personnages, rendus par les scripts de `outils/blender/` |
+| `assets/arbitre/` | L'arbitre, rendu par les scripts de `outils/blender/` |
 | `assets/sons/` | Les voix (refaites par `outils/voix/voix.py`) et les musiques |
 
 ## Droits

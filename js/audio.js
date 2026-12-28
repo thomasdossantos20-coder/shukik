@@ -69,7 +69,8 @@
     a: [[760, 1, 4], [1250, 0.75, 6], [2650, 0.32, 7]],
     o: [[470, 1, 4], [860, 0.6, 5], [2500, 0.14, 7]],
     e: [[540, 1, 4], [1750, 0.6, 6], [2550, 0.35, 7]],
-    u: [[330, 1, 3], [780, 0.4, 5], [2300, 0.08, 7]]
+    u: [[330, 1, 3], [780, 0.4, 5], [2300, 0.08, 7]],
+    i: [[310, 1, 4], [2250, 0.7, 7], [3000, 0.4, 7]]
   };
 
   /* Trousse d'instruments liée à un contexte et une sortie */
@@ -307,6 +308,13 @@
       k.cuivres(0.25, 0.17, [55, 62, 67, 71], 0.6, s);
       k.cuivres(0.49, 1.25, [48, 60, 67, 72, 76], 0.95, s);
       k.bravo(1.1, 3.8, 0.4, s);
+    } },
+    siu: { d: 2.2, crete: 0.95, f: function (k) { // le buteur retombe, tout le stade crie « siuuu »
+      const s = k.stade(0.3);
+      k.ton({ f: 95, f2: 38, d: 0.28, g: 1.1, out: s }); k.caisse(0, 1, s);
+      k.souffle({ type: 'highpass', f: 4200, a: 0.03, d: 0.16, g: 0.5, out: s });
+      k.choeur({ t: 0.08, d: 0.42, n: 30, grave: 150, aigu: 330, courbe: [[0, 1.02], [0.3, 1.2]], voyelles: ['i', 'i', 'i'], a: 0.05, r: 0.2, etale: 0.05, souffle: 0.3, g: 2.2, out: s });
+      k.choeur({ t: 0.32, d: 1.6, n: 40, grave: 150, aigu: 330, courbe: [[0, 1.2], [0.25, 1.12], [1.5, 0.78]], voyelles: ['u', 'u', 'u'], a: 0.14, r: 0.8, etale: 0.07, souffle: 0.4, g: 3, out: s });
     } },
     arret: { d: 2.1, crete: 0.85, v: 0.02, duck: [0.4, 1.4], f: function (k) { // les gants claquent, le stade fait « ooh »
       const s = k.stade(0.26);

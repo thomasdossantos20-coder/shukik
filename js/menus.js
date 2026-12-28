@@ -101,7 +101,7 @@
   /* ---------- choix mémorisés ---------- */
   function propre(cfg, genre) { // un avatar relu du stockage doit rester un objet simple et connu
     if (!cfg || typeof cfg !== 'object' || !S.Avatar) return null;
-    return S.Avatar.propre({ genre: genre, coupe: cfg.coupe });
+    return S.Avatar.propre(Object.assign({}, cfg, { genre: genre }));
   }
   const nomPropre = function (n) { return String(n == null ? '' : n).replace(/\s+/g, ' ').replace(/^ /, '').slice(0, NOM_MAX); };
   const preset = function (g, i) { return S.Avatar ? S.Avatar.presets(g)[i] : { genre: g }; };
@@ -174,7 +174,7 @@
     const portrait = h('div', { class: 'portrait' }), vignettes = h('div', { class: 'vignettes' });
     let radiosV = null;
     const presets = function () { return S.Avatar.presets(j.genre); };
-    const indice = function () { return presets().findIndex(function (p) { return p.coupe === j.avatar.coupe; }); };
+    const indice = function () { const c = S.Avatar.cle(j.avatar); return presets().findIndex(function (p) { return S.Avatar.cle(p) === c; }); };
     function dessiner(anime) {
       portrait.innerHTML = avatar(j.avatar, { team: i });
       if (anime) { portrait.classList.remove('saute'); void portrait.offsetWidth; portrait.classList.add('saute'); }

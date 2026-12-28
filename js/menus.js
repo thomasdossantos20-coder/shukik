@@ -39,8 +39,9 @@
     return el;
   }
   const ICO = {
-    son: '<path d="M3 9H7L12 4V20L7 15H3Z"/><path d="M15 8.5Q17.5 12 15 15.5M18 5.5Q22.5 12 18 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/>',
-    muet: '<path d="M3 9H7L12 4V20L7 15H3Z"/><path d="M15.5 9L21.5 15M21.5 9L15.5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/>',
+    musique: '<path d="M9 5L20 2V15.5A3.6 3.6 0 1 1 17.400 12V6.800L11.600 8.400V18.500A3.6 3.6 0 1 1 9 15Z"/>',
+    effets: '<path d="M3 9H7L12 4V20L7 15H3Z"/><path d="M15 8.5Q17.5 12 15 15.5M18 5.5Q22.5 12 18 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/>',
+    voix: '<path d="M12 2A3.700 3.700 0 0 1 15.700 5.700V11A3.700 3.700 0 0 1 8.300 11V5.700A3.700 3.700 0 0 1 12 2Z"/><path d="M5 10.500Q5 17 12 17Q19 17 19 10.500M12 17V21.500M8 21.500H16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="square"/>',
     gauche: '<path d="M16 3L6 12L16 21L13 12Z"/>',
     droite: '<path d="M8 3L18 12L8 21L11 12Z"/>',
     de: '<path fill-rule="evenodd" d="M5 3H21L19 21H3ZM8.6 6.4a1.8 1.8 0 1 0 .1 0ZM16.4 6.4a1.8 1.8 0 1 0 .1 0ZM12.1 10.2a1.8 1.8 0 1 0 .1 0ZM7.6 14a1.8 1.8 0 1 0 .1 0ZM15.4 14a1.8 1.8 0 1 0 .1 0Z"/>'
@@ -67,19 +68,23 @@
   function carte(type, cls) {
     return h('img', { class: 'carte ' + (cls || ''), src: S.cardImg ? S.cardImg(type) : 'assets/cards/' + type + '.jpg', alt: '', width: 480, height: 691 });
   }
-  function boutonSon() {
-    const b = h('button', { class: 'rond', type: 'button', onclick: function () {
-      const m = !(S.Audio && S.Audio.muted);
-      if (S.Audio && S.Audio.setMuted) S.Audio.setMuted(m);
-      maj(); if (!m) son('tap');
-    } });
-    function maj() {
-      const m = !!(S.Audio && S.Audio.muted);
-      b.innerHTML = icone(m ? 'muet' : 'son');
-      b.setAttribute('aria-label', m ? 'Activer le son' : 'Couper le son');
-    }
-    maj();
-    return b;
+  /* musique, effets, voix : trois boutons, chacun garde son réglage d'une visite à l'autre */
+  function boutonsSon() {
+    const g = h('div', { class: 'sons', role: 'group', 'aria-label': 'Sons' });
+    [['musique', 'la musique'], ['effets', 'les effets'], ['voix', 'les voix']].forEach(function (c) {
+      const b = h('button', { class: 'rond', type: 'button', 'data-son': c[0], onclick: function () {
+        const oui = !(S.Audio && S.Audio.actif(c[0]));
+        if (S.Audio) S.Audio.regler(c[0], oui);
+        maj(); if (oui && c[0] === 'voix') S.Audio.dire('envoi'); else son('tap');
+      } });
+      function maj() {
+        const oui = !S.Audio || S.Audio.actif(c[0]);
+        b.innerHTML = icone(c[0]); b.classList.toggle('coupe', !oui); b.setAttribute('aria-pressed', oui);
+        b.setAttribute('aria-label', (oui ? 'Couper ' : 'Activer ') + c[1]); b.title = b.getAttribute('aria-label');
+      }
+      maj(); g.append(b);
+    });
+    return g;
   }
   function poser(nom, section, opt) {
     const r = racine();
@@ -144,7 +149,7 @@
       h('div', { class: 'acc-bas' },
         h('button', { class: 'btn jouer', type: 'button', text: 'Jouer', 'data-focus': true, onclick: function () { son('tap'); show('joueurs'); } }),
         h('button', { class: 'btn blanc', type: 'button', text: 'Règles du jeu', onclick: function () { son('tap'); S.Rules && S.Rules.open(); } })),
-      h('div', { class: 'acc-son' }, boutonSon())), { sansFocus: true });
+      h('div', { class: 'acc-son' }, boutonsSon())), { sansFocus: true });
   }
 
   /* ---------- 2. joueurs ---------- */
@@ -262,7 +267,7 @@
     if (large.addEventListener) large.addEventListener('change', texteBouton);
     rebatir(); majAide();
     poser('joueurs', h('section', { class: 'ecran jou' },
-      h('header', { class: 'jou-tete' }, retour('accueil', 'Retour à l’accueil'), h('h1', { text: 'Qui joue ?' }), boutonSon()),
+      h('header', { class: 'jou-tete' }, retour('accueil', 'Retour à l’accueil'), h('h1', { text: 'Qui joue ?' }), boutonsSon()),
       h('div', { class: 'jou-choix' },
         radios({ cls: 'seg', legende: 'Mode de jeu', valeur: choix.mode, options: [{ v: 'cpu', t: 'Contre l’ordinateur' }, { v: 'duo', t: 'À deux sur l’écran' }], change: function (v) { choix.mode = v; memoriser(); rebatir(); } }),
         radios({ cls: 'seg', legende: 'Durée du match', valeur: choix.format, options: Object.keys(F).map(function (k) { return { v: k, t: F[k].label }; }), change: function (v) { choix.format = v; memoriser(); majAide(); } }),
@@ -335,11 +340,20 @@
 
   /* ---------- aiguillage ---------- */
   function show(nom, data) {
-    if (nom === 'aucun') { ecran = 'aucun'; racine().replaceChildren(); return; }
+    if (nom === 'aucun') { ecran = 'aucun'; racine().replaceChildren(); if (annonce) annonce.remove(); return; }
     // le stade 3D n'est visible que derrière le choix des joueurs : ailleurs on le met en pause
     scene(nom === 'joueurs' ? 'menu' : 'off'); ambiance('menu');
     if (nom === 'joueurs') joueurs(); else if (nom === 'face') face(data); else accueil();
   }
+  // le morceau en cours s'annonce quelques secondes ; un appui passe au suivant
+  let annonce = null, fin = 0;
+  addEventListener('shukik:morceau', function (e) {
+    if (ecran === 'aucun') return; if (annonce) annonce.remove(); clearTimeout(fin);
+    annonce = h('button', { class: 'morceau', type: 'button', 'aria-label': 'En écoute : ' + e.detail.titre + ', ' + e.detail.artiste + '. Passer au morceau suivant', onclick: function () { S.Audio.morceauSuivant(); } },
+      h('span', { html: icone('musique') }), h('b', { text: e.detail.titre }), h('i', { text: e.detail.artiste }));
+    document.body.append(annonce); const a = annonce;
+    fin = setTimeout(function () { a.classList.add('part'); setTimeout(function () { a.remove(); }, 400); }, 5200);
+  });
   addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented || (S.Rules && S.Rules.isOpen())) return;
     if (ecran !== 'joueurs' && ecran !== 'face') return;

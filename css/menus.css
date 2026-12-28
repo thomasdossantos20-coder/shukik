@@ -12,6 +12,22 @@
 .rond { display: grid; place-items: center; width: 48px; height: 48px; flex: none; position: relative; isolation: isolate; color: var(--blanc); }
 .rond::before { content: ""; position: absolute; inset: 2px; z-index: -1; background: var(--noir); transform: skewX(-10deg); }
 .rond:active { transform: scale(.92); }
+.sons { display: flex; flex: none; }
+.sons .rond { width: 44px; }
+.sons .rond.coupe { color: var(--gris); }
+.sons .rond.coupe::after { content: ""; position: absolute; left: 9px; right: 9px; top: 50%; height: 4px; margin-top: -2px; background: var(--rouge); box-shadow: 0 0 0 2px var(--noir); transform: rotate(-42deg); }
+.morceau { position: fixed; left: calc(var(--sal) + 10px); bottom: calc(var(--sab) + 10px); z-index: 30; display: flex; align-items: center; gap: 9px; max-width: calc(100vw - 20px); padding: 7px 22px 8px 16px; background: var(--noir); color: var(--blanc); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); animation: morceau .45s var(--ease-out) both; transition: transform .35s, opacity .35s; }
+.morceau span { color: var(--rouge); animation: saute .6s ease-in-out infinite alternate; }
+.morceau b { font: italic 800 20px/1 var(--f-titre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.morceau i { font: 500 13px/1 var(--f-texte); color: var(--gris); white-space: nowrap; }
+.morceau.part { transform: translateX(-110%); opacity: 0; }
+@media (max-width: 759px) { /* sur téléphone : par-dessus le titre, jamais sur un bouton */
+  .morceau { left: calc(var(--sal) + 60px); bottom: auto; top: calc(var(--sat) + 9px); height: 46px; max-width: calc(100vw - 206px); pointer-events: none; padding: 0 16px 1px 12px; }
+  .morceau i { display: none; }
+}
+@media (max-width: 359px) { .jou-tete { gap: 8px; } .jou-tete h1 { font-size: 25px; white-space: nowrap; padding: 9px 12px 10px; } .sons .rond { width: 40px; } }
+@keyframes morceau { from { transform: translateX(-110%); } }
+@media (prefers-reduced-motion: reduce) { .morceau span { animation: none; } }
 
 /* illustration : la zone sûre (entre les deux pastilles) couvre toujours le cadre */
 .art { container-type: size; overflow: hidden; }

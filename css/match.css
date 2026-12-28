@@ -134,6 +134,13 @@
 .m-choix { display: flex; flex-direction: column; gap: 9px; width: min(100%, 320px); margin-top: 14px; }
 .m .m-choix .btn { width: 100%; min-height: 56px; font-size: 26px; }
 .m-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.m-duo.seul { grid-template-columns: 1fr; }
+.m-sons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.m .m-sons .btn { font-size: 19px; min-height: 58px; padding: 0 4px; display: grid; align-content: center; gap: 1px; line-height: 1.05; }
+.m-sons .btn i { font: 700 13px/1.1 var(--f-texte); color: #8fe06d; }
+.m-sons .btn.coupe { color: var(--gris); }
+.m-sons .btn.coupe > span { text-decoration: line-through; }
+.m-sons .btn.coupe i { color: #ff8a8f; }
 .m .m-duo .btn { font-size: 20px; min-height: 50px; padding: 0 8px; }
 .m .m-choix .btn.discret { font-size: 20px; min-height: 48px; }
 .m .m-choix .btn.discret::before { background: none; }
@@ -248,6 +255,7 @@
 .bas .m-fiche h2 { font-size: 46px; }
 .bas .m-choix { margin-top: 6px; gap: 5px; }
 .m.bas .m-choix .btn { min-height: 46px; font-size: 22px; }
+.m.bas .m-sons .btn { min-height: 44px; font-size: 17px; }
 .bas .m-gj .m-av { width: 58px; height: 58px; }
 .bas .m-grand { margin: 0; }
 .bas .m-grand strong { font-size: 60px; }

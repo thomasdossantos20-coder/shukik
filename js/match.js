@@ -16,6 +16,7 @@
   const typo = t => String(t).replace(/ ([:!?;])/g, '\u00a0$1').replace(/'/g, '\u2019'); // espaces insécables et vraies apostrophes
   const $ = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = typo(txt); return e; };
   const son = n => { try { S.Audio && S.Audio.play(n); } catch (e) { /* son facultatif */ } };
+  const parle = (n, apres) => { if (!turbo && S.Audio && S.Audio.dire) S.Audio.dire(n, apres); }; // commentateur
   const lire = (k, d) => { try { return localStorage.getItem('shukik.' + k) || d; } catch (e) { return d; } };
   const ecrire = (k, v) => { try { localStorage.setItem('shukik.' + k, v); } catch (e) { /* stockage refusé */ } };
   const def = c => S.CARDS[c.type];
@@ -35,12 +36,12 @@
 
   /* La scène envoie « shukik:cue » à l'instant exact (frappe, filet, sifflet...) : les sons
      et les bandeaux s'y calent. Sans repère (secours), son joué par l'événement. */
-  const SONS = ['frappe', 'suspense', 'but', 'arret', 'sifflet', 'sifflet_fin', 'des', 'interception', 'corner', 'carton', 'passe', 'transversale', 'poteau', 'victoire'];
+  const SONS = ['frappe', 'suspense', 'but', 'arret', 'sifflet', 'sifflet_fin', 'des', 'interception', 'corner', 'carton', 'passe', 'transversale', 'poteau', 'victoire', 'zone', 'plongeon'];
   let reperes = false, guets = [];
   addEventListener('shukik:cue', e => {
     if (!cur || turbo) return;
     reperes = true;
-    if (SONS.indexOf(e.detail) >= 0 && !(cur.sourd && e.detail === 'sifflet')) son(e.detail);
+    if (SONS.indexOf(e.detail) >= 0 && !(cur.sourd && e.detail === 'sifflet')) son(e.detail === 'sifflet' && cur.faute ? 'sifflet_faute' : e.detail);
     guets = guets.filter(g => { if (g.n !== e.detail) return true; g.r(); return false; });
   });
   const sonEv = n => { if (!reperes) son(n); };
@@ -434,7 +435,7 @@
     if (CINE[ev.type] != null && !(m.enTir && ev.type === 'draw')) m.r.classList.toggle('cine', CINE[ev.type] === 1 && !!S.Scene); // plans de cinéma : les piles s'effacent
     switch (ev.type) {
       case 'toss':
-        son('sifflet'); jouerScene(ev);
+        son('sifflet'); parle('envoi', .75); jouerScene(ev);
         await bande(m, m.cpu && p === 0 ? 'Tu engages' : nom + ' engage', { ton: p ? 'bleu' : 'blanc', sous: 'Tirage au sort', duree: 1250 });
         break;
 
@@ -442,7 +443,7 @@
         m.half = ev.half; m.dernier = ev.half === 2 ? 'Tu engages la 2e mi-temps.' : ''; m.mains = [ev.hands[0].slice(), ev.hands[1].slice()]; m.sabot = m.total = ev.sabot; m.extra = 0; m.neuf = null;
         q.dimg.hidden = true; q.tab.hidden = true; q.main.hidden = false; q.piles.hidden = false; m.vue = m.cpu ? 0 : null;
         scene('reset', { row: 0, lane: 0 }); chrono(m); possession(m, p); jouerScene(ev);
-        if (ev.half === 2) { son('sifflet'); await bande(m, '2e mi-temps', { ton: 'noir', sous: nom + ' engage', duree: 1000 }); }
+        if (ev.half === 2) { son('sifflet'); parle('envoi', .75); await bande(m, '2e mi-temps', { ton: 'noir', sous: nom + ' engage', duree: 1000 }); }
         if (m.cpu) { await camera(m, 0); await distribuer(m); } else adversaire(m);
         break;
 
@@ -519,9 +520,11 @@
 
       case 'steal': {
         const t = { steal: 'Interception !', offside: 'Hors-jeu !', foul: 'Faute !' }[ev.how];
-        const n = ev.how === 'steal' ? 'interception' : 'sifflet', sc = jouerScene(ev);
-        sonEv(n); m.dernier = nom + ' a pris la balle.';
+        const n = ev.how === 'steal' ? 'interception' : 'sifflet'; m.faute = ev.how === 'foul';
+        const sc = jouerScene(ev); sonEv(m.faute ? 'sifflet_faute' : n);
+        if (n === 'sifflet') quand(n, sc, 0).then(() => { if (ev.how === 'offside') { son('drapeau'); parle('horsjeu', .5); } else parle('faute', .75); }); m.dernier = nom + ' a pris la balle.';
         await Promise.all([sc, quand(n, sc, 0).then(() => { possession(m, p); FX.vibrer(30); if (!S.Scene) FX.secouer(4); return bande(m, t, { ton: TON[ev.how], sous: nom + ' prend la balle et rejoue', duree: 900 }); })]);
+        m.faute = false;
         break;
       }
 
@@ -544,7 +547,7 @@
         m.dernier = nom + ' a marqué !';
         const sc = jouerScene(ev); sonEv('but');
         const fete = async () => {
-          await quand('but', sc, 250); exciter(1); vivant(m); // la balle est au fond : le score claque
+          await quand('but', sc, 250); exciter(1); vivant(m); parle('but', .55); // la balle est au fond : le score claque
           annoncer(m, 'But de ' + nom + ' ! ' + ev.score[0] + ' à ' + ev.score[1]);
           m.score = ev.score.slice(); q.sc[p].textContent = m.score[p]; FX.claquer(q.sc[p], 3); humeur(m, p, 'joie'); humeur(m, 1 - p, 'triste');
           FX.vibrer([60, 40, 120]); // la célébration en 3D respire, puis la case « But ! » s'abat
@@ -565,13 +568,13 @@
         if (ev.how === 'deflect') { m.dernier = nom + ' a détourné le tir.'; await jouerScene(ev); annoncer(m, nom + ' détourne le tir'); break; }
         m.dernier = nom + ' a arrêté le tir.';
         const sc = jouerScene(ev);
-        await Promise.all([sc, quand('arret', sc, 200).then(() => { annoncer(m, 'Arrêt de ' + nom); FX.vibrer([30, 30, 60]); return bande(m, 'Arrêt !', { ton: 'arret', sous: nom + ' récupère la balle', duree: 1100 }); })]);
+        await Promise.all([sc, quand('arret', sc, 200).then(() => { annoncer(m, 'Arrêt de ' + nom); parle('arret', .3); FX.vibrer([30, 30, 60]); return bande(m, 'Arrêt !', { ton: 'arret', sous: nom + ' récupère la balle', duree: 1100 }); })]);
         possession(m, p);
         break;
       }
 
       case 'cornerWon':
-        sonEv('corner'); annoncer(m, 'Corner pour ' + nom);
+        sonEv('corner'); parle('corner', ev.how === 'card' ? .3 : 1.3); annoncer(m, 'Corner pour ' + nom);
         { const sc = jouerScene(ev), b = () => bande(m, 'Corner !', { ton: 'corner', sous: 'La balle reste à ' + nom, duree: 950 }); await Promise.all([sc, ev.how === 'card' ? b() : quand('arret', sc, 0).then(b)]); }
         break;
 
@@ -584,13 +587,14 @@
         if (ev.type === 'red') { m.rouge[p] = true; } else m.jaune[p] = ev.count;
         cartons(m, p); annoncer(m, 'Carton ' + (ev.type === 'red' ? 'rouge' : 'jaune') + ' pour ' + nom);
         const sc = jouerScene(ev);
-        await Promise.all([sc, quand('carton', sc, 0).then(() => bande(m, nom, { ton: ev.type === 'red' ? 'rouge' : 'horsjeu', icone: ev.type === 'red' ? 'rouge' : 'jaune', sous: ev.type === 'red' ? 'Carton rouge : une carte de moins en main' : ev.count > 1 ? 'Deuxième carton jaune' : 'Carton jaune', duree: ev.type === 'red' ? 1300 : 800 }))]);
+        await Promise.all([sc, quand('carton', sc, 0).then(() => parle(ev.type === 'red' ? 'rouge' : 'jaune', .25)), quand('carton', sc, 0).then(() => bande(m, nom, { ton: ev.type === 'red' ? 'rouge' : 'horsjeu', icone: ev.type === 'red' ? 'rouge' : 'jaune', sous: ev.type === 'red' ? 'Carton rouge : une carte de moins en main' : ev.count > 1 ? 'Deuxième carton jaune' : 'Carton jaune', duree: ev.type === 'red' ? 1300 : 800 }))]);
         break;
       }
 
       case 'diceReady':
         possession(m, ev.attacker);
         sonEv('sifflet');
+        if (ev.kind !== 'shootout') parle(ev.kind === 'penalty' ? 'penalty' : 'coupfranc', .6);
         if (ev.kind === 'shootout') jouerScene(ev);
         else await Promise.all([jouerScene(ev), bande(m, ev.kind === 'penalty' ? 'Penalty !' : 'Coup franc !', { ton: 'rouge', sous: ev.kind === 'penalty' ? '2 dés contre 1' : '1 dé contre 1', duree: 950 })]);
         break;
@@ -604,12 +608,12 @@
       case 'shootoutShot': {
         const but = ev.result === 'goal', n = but ? 'but' : 'arret', sc = jouerScene(ev);
         m.tirs = ev.shots; sonEv(n);
-        await Promise.all([sc, quand(n, sc, 0).then(() => { tableauTirs(m, p); annoncer(m, (but ? 'But de ' : 'Raté pour ') + nom + '. ' + ev.tally[0] + ' à ' + ev.tally[1]); FX.vibrer(but ? [40, 30, 80] : 30); return but ? feterBut(m, p, ev.tally, { attente: 160, tenir: 1050 }) : bande(m, but ? 'But !' : ev.result === 'corner' ? 'Détourné !' : 'Arrêt !', { ton: but ? 'rouge' : ev.result === 'corner' ? 'corner' : 'arret', sous: nom, duree: 1000 }); })]);
+        await Promise.all([sc, quand(n, sc, 0).then(() => { parle(but ? 'but' : 'arret', .35); tableauTirs(m, p); annoncer(m, (but ? 'But de ' : 'Raté pour ') + nom + '. ' + ev.tally[0] + ' à ' + ev.tally[1]); FX.vibrer(but ? [40, 30, 80] : 30); return but ? feterBut(m, p, ev.tally, { attente: 160, tenir: 1050 }) : bande(m, but ? 'But !' : ev.result === 'corner' ? 'Détourné !' : 'Arrêt !', { ton: but ? 'rouge' : ev.result === 'corner' ? 'corner' : 'arret', sous: nom, duree: 1000 }); })]);
         break;
       }
 
       case 'halfEnd':
-        m.sourd = true; son('sifflet_fin'); annoncer(m, 'Fin de la ' + (ev.half === 1 ? 'première' : 'deuxième') + ' mi-temps. ' + ev.score[0] + ' à ' + ev.score[1]);
+        m.sourd = true; son('sifflet_fin'); parle(ev.half === 1 ? 'mitemps' : 'fin', 1.5); annoncer(m, 'Fin de la ' + (ev.half === 1 ? 'première' : 'deuxième') + ' mi-temps. ' + ev.score[0] + ' à ' + ev.score[1]);
         await Promise.all([jouerScene(ev), bande(m, ev.half === 1 ? 'Mi-temps' : 'Fin du match', { ton: 'noir', duree: 1050 })]);
         m.sourd = false;
         break;
@@ -625,7 +629,7 @@
 
       case 'over':
         m.gagnant = ev.winner; annoncer(m, 'Victoire de ' + m.noms[ev.winner]);
-        exciter(1); sonEv('victoire'); humeur(m, ev.winner, 'joie'); humeur(m, 1 - ev.winner, 'triste');
+        exciter(1); sonEv('victoire'); if (!m.cpu || ev.winner === 0) parle('victoire', 1.3); humeur(m, ev.winner, 'joie'); humeur(m, 1 - ev.winner, 'triste');
         await Promise.all([jouerScene(ev), bande(m, m.cpu ? (ev.winner === 0 ? 'Victoire !' : 'Défaite') : 'Victoire !', { ton: ev.winner ? 'bleu' : 'blanc', sous: m.noms[ev.winner] + ' gagne le match', duree: 2000, rayons: !S.Scene })]);
         break;
 
@@ -823,12 +827,19 @@
     const f = $('div', 'm-fiche'); f.appendChild($('h2', '', 'Pause'));
     const reprendre = m.reprendre = () => { e.remove(); m.reprendre = null; m.pause = null; FX.geler(false); vitesse(m); libre(); if (avant && avant.isConnected) avant.focus({ preventScroll: true }); };
     const z = $('div', 'm-choix');
-    const vit = () => 'Vitesse x' + (m.rapide ? 2 : 1), muet = () => { try { return !!(S.Audio && S.Audio.muted); } catch (x) { return false; } };
+    const vit = () => 'Vitesse x' + (m.rapide ? 2 : 1);
     z.append(bouton('Reprendre', '', reprendre, { choix: 'reprendre' }));
     z.append(bouton('Règles', 'blanc', () => { try { S.Rules && S.Rules.open(); } catch (x) { console.warn(x); } }, { choix: 'regles' }));
     const duo = $('div', 'm-duo');
     duo.append(bouton(vit(), 'noir', b => { m.rapide = !m.rapide; ecrire('vitesse', m.rapide ? '2' : '1'); b.firstChild.textContent = vit(); vitesse(m); }, { choix: 'vitesse' }));
-    duo.append(bouton(muet() ? 'Son coupé' : 'Son activé', 'noir', b => { try { S.Audio && S.Audio.setMuted(!S.Audio.muted); } catch (x) { /* facultatif */ } b.firstChild.textContent = muet() ? 'Son coupé' : 'Son activé'; }, { choix: 'son' }));
+    duo.classList.add('seul');
+    const sons = $('div', 'm-sons'); sons.setAttribute('role', 'group'); sons.setAttribute('aria-label', 'Sons');
+    [['musique', 'Musique'], ['effets', 'Effets'], ['voix', 'Voix']].forEach(c => {
+      const b = bouton(c[1], 'noir', () => { S.Audio && S.Audio.regler(c[0], !S.Audio.actif(c[0])); maj(); }, { choix: c[0] }), e = $('i'); b.appendChild(e);
+      const maj = () => { const oui = !!S.Audio && S.Audio.actif(c[0]); b.classList.toggle('coupe', !oui); b.setAttribute('aria-pressed', oui); e.textContent = oui ? 'oui' : 'non'; };
+      maj(); sons.appendChild(b);
+    });
+    z.append(sons);
     z.append(duo);
     let sur = false;
     z.append(bouton('Abandonner', 'noir discret', b => { if (!sur) { sur = true; b.firstChild.textContent = 'Oui, quitter le match'; b.classList.remove('noir', 'discret'); return; } quit(); }, { choix: 'abandon' }));
@@ -864,7 +875,7 @@
     scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesurer(m));
-    if (S.Arbitre) setTimeout(() => { if (m === cur) S.Arbitre.prechargerTout(); }, 1200); // après l'ouverture du match, pour ne rien ralentir
+    setTimeout(() => { if (m === cur && S.Arbitre) S.Arbitre.prechargerTout(); }, 1200); S.Audio && S.Audio.preparerVoix && S.Audio.preparerVoix(); // après l'ouverture du match, pour ne rien ralentir
     derouler(m, m.g.start());
   }
 

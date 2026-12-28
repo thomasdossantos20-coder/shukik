@@ -1,9 +1,10 @@
-/* SHUKIK : son. Tout est synthétisé, aucun fichier.
+/* SHUKIK : son. Trois canaux que l'on coupe séparément : effets, voix, musique.
+   Les effets et la foule sont synthétisés ; les voix et la musique sont des fichiers (voir CREDITS.md), chargés à la demande.
    Chaque son est une recette (graphe WebAudio) rendue UNE fois hors ligne dans un tampon, sur le fil audio du navigateur.
    En jeu on ne fait que lire des tampons : charge minime, même sur un vieux téléphone. */
 (function (S) {
   'use strict';
-  const W = window, D = document, CLE = 'shukik.muet';
+  const W = window, D = document, CLE = 'shukik.son', CLE_AVANT = 'shukik.muet';
   const rien = function () {};
 
   /* ------------------------------------------------------------------ outils */
@@ -241,6 +242,37 @@
     sifflet_fin: { d: 3, crete: 0.52, duck: [0.45, 2.2], f: function (k) {
       const s = k.stade(0.32); k.sifflet(0.005, 0.24, 0.75, s); k.sifflet(0.42, 0.24, 0.78, s); k.sifflet(0.84, 1.15, 0.82, s);
     } },
+    sifflet_faute: { d: 1.5, crete: 0.55, duck: [0.45, 0.9], f: function (k) { // sec, puis appuyé
+      const s = k.stade(0.32); k.sifflet(0.005, 0.13, 0.7, s); k.sifflet(0.21, 0.62, 0.95, s);
+    } },
+    drapeau: { d: 0.7, crete: 0.45, v: 0.05, f: function (k) { // le tissu claque au vent
+      k.souffle({ f: 500, f2: 1900, q: 0.9, a: 0.07, d: 0.1, g: 0.7 });
+      [0.12, 0.2, 0.29, 0.39, 0.5].forEach(function (t, i) { const g = 1 - i * 0.16; k.souffle({ t: t, f: 850 + k.h() * 500, q: 0.8, a: 0.004, d: 0.05, g: g }); k.souffle({ t: t + 0.004, type: 'highpass', f: 3800, d: 0.018, g: g * 0.4 }); k.ton({ t: t, f: 130, f2: 80, d: 0.05, g: g * 0.35 }); });
+    } },
+    plongeon: { d: 0.8, crete: 0.6, v: 0.05, f: function (k) { // l'élan, le vol, la chute dans l'herbe
+      const s = k.stade(0.2);
+      k.souffle({ f: 380, f2: 1700, q: 1.1, a: 0.12, d: 0.2, g: 0.9 });
+      k.ton({ t: 0.42, f: 120, f2: 48, d: 0.2, g: 1, out: s }); k.souffle({ t: 0.42, type: 'lowpass', f: 700, d: 0.09, g: 1, out: s });
+      for (let i = 0; i < 9; i++) k.souffle({ t: 0.44 + i * 0.022, f: 1500 + k.h() * 2400, q: 1.2, d: 0.02, g: 0.35 - i * 0.03 });
+    } },
+    zone: { d: 1.3, crete: 0.55, duck: [0.7, 0.8], f: function (k) { // la balle entre dans la SHUKIK-ZONE : la tension monte d'un cran
+      const s = k.stade(0.25);
+      k.souffle({ f: 420, f2: 3600, q: 1.4, a: 0.3, d: 0.12, vite: 0.2, g: 0.6 });
+      k.cuivres(0.02, 0.12, [48, 55, 60], 0.5, s); k.cuivres(0.18, 0.12, [48, 55, 60], 0.55, s); k.cuivres(0.34, 0.5, [51, 58, 63, 67], 0.75, s);
+      [0.02, 0.18, 0.34].forEach(function (t, i) { k.caisse(t, 0.6 + i * 0.25, s); k.caisseClaire(t, 0.35 + i * 0.1, s); });
+    } },
+    impact: { d: 0.55, crete: 0.8, v: 0.06, duck: [0.6, 0.3], f: function (k) { // une lettre s'écrase sur l'écran
+      const s = k.stade(0.28);
+      k.ton({ f: 180, f2: 46, g2: 0.08, d: 0.24, g: 1.2, out: s }); k.ton({ f: 420, f2: 150, d: 0.06, g: 0.6, type: 'triangle', out: s });
+      k.souffle({ type: 'lowpass', f: 1500, d: 0.07, g: 1.1, out: s }); k.souffle({ f: 2600, q: 0.8, d: 0.03, g: 1.4, out: s }); k.souffle({ type: 'highpass', f: 5600, d: 0.012, g: 0.8, out: s });
+    } },
+    impact_fin: { d: 2.4, crete: 0.92, duck: [0.45, 1.2], f: function (k) { // la dernière : masse, cymbale, corne de stade
+      const s = k.stade(0.34);
+      k.ton({ f: 150, f2: 34, g2: 0.16, d: 0.6, g: 1.4, out: s }); k.ton({ f: 300, f2: 90, d: 0.12, g: 0.7, type: 'triangle', out: s });
+      k.souffle({ type: 'lowpass', f: 1100, d: 0.14, g: 1.2, out: s }); k.souffle({ f: 2400, q: 0.7, d: 0.04, g: 1.6, out: s });
+      k.souffle({ type: 'highpass', f: 4200, a: 0.002, d: 1.7, vite: 1, g: 0.42 }); k.souffle({ f: 7800, q: 0.6, a: 0.002, d: 1.2, g: 0.3 });
+      k.cuivres(0.05, 0.95, [46, 53, 58, 62, 65], 1.0, s); k.cuivres(0.05, 0.95, [34, 41], 0.6, s);
+    } },
     frappe: { d: 1.25, crete: 0.9, v: 0.03, duck: [0.4, 0.9], f: function (k) { // la grosse frappe : claquement, masse, déchirure de l'air
       const s = k.stade(0.3);
       k.ton({ f: 165, f2: 41, g2: 0.13, d: 0.36, g: 1.15, out: s });
@@ -267,6 +299,7 @@
       k.choeur({ d: 4.8, n: 46, grave: 170, aigu: 430, courbe: [[0, 0.72], [0.28, 1.25], [1.4, 1.15], [4, 0.82]], voyelles: ['e', 'a', 'a', 'e'], a: 0.1, r: 2.3, etale: 0.24, souffle: 1.5, g: 2.8, out: s });
       k.souffle({ f: 900, f2: 2100, q: 0.5, a: 0.14, d: 3.6, vite: 0.1, g: 0.42 });
       k.souffle({ type: 'highpass', f: 3500, a: 0.2, d: 2.6, g: 0.09 });
+      for (let i = 0; i < 16; i++) k.souffle({ t: 0.01 + i * 0.02 + k.h() * 0.015, f: 2600 + k.h() * 3200, q: 1.1, a: 0.004, d: 0.05, g: 0.55 - i * 0.03 }); // la balle fait trembler le filet
       const p = [0, 0.24, 0.48];
       p.forEach(function (t, i) { k.caisse(t + 0.01, i === 2 ? 1 : 0.7, s); k.caisseClaire(t + 0.01, 0.5, s); });
       [0.96, 1.2, 1.32, 1.44, 1.92, 2.16, 2.28, 2.4].forEach(function (t, i) { k.caisse(t, 0.75 - i * 0.05, s); k.clap(t, 0.8 - i * 0.06, s); });
@@ -434,8 +467,12 @@
     regle(comp, { threshold: -12, knee: 10, ratio: 2.2, attack: 0.004, release: 0.2 });
     regle(lim, { threshold: -5, knee: 2, ratio: 20, attack: 0.001, release: 0.09 });
     comp.connect(lim); lim.connect(b.volume);
-    b.effets = t.gain(0.46, comp);
-    b.retrait = t.gain(1, comp);        // la foule s'efface pendant les gros effets
+    b.canalEffets = t.gain(1, comp);    // coupe effets et foule ensemble
+    b.effets = t.gain(0.46, b.canalEffets);
+    b.voix = t.gain(1.05, b.volume);    // commentaires
+    b.retraitMusique = t.gain(1, b.volume); // la musique s'efface sous la voix et les buts
+    b.musique = t.gain(0, b.retraitMusique);
+    b.retrait = t.gain(1, b.canalEffets);        // la foule s'efface pendant les gros effets
     b.tribune = t.gain(0.42, b.retrait);
     b.air = t.filtre('lowpass', 900, 0.5, b.tribune); // plus la tribune s'excite, plus elle est claire
     return b;
@@ -446,7 +483,13 @@
   let ctx = null, bus = null, taux = 44100, muet = false, mode = 'off', exc = 0.15;
   let endort = 0, minuteur = 0, derniereClaque = 0, suspens = null;
   const tampons = {}, files = [[], []], rendus = [null, null], actifs = [], dernier = {}; let attente = [];
-  try { muet = W.localStorage.getItem(CLE) === '1'; } catch (e) { /* stockage interdit */ }
+  const canaux = { musique: true, effets: true, voix: true };
+  try {
+    const lu = JSON.parse(W.localStorage.getItem(CLE) || 'null'), tout = !lu && W.localStorage.getItem(CLE_AVANT) === '1'; // ancien réglage : un seul bouton
+    Object.keys(canaux).forEach(function (n) { canaux[n] = lu ? lu[n] !== false : !tout; });
+  } catch (e) { /* stockage interdit ou abîmé */ }
+  const toutCoupe = function () { return !canaux.musique && !canaux.effets && !canaux.voix; };
+  muet = toutCoupe();
 
   const sur = function (p) { if (p && p.catch) p.catch(rien); };
   const cache = function () { return !!D.hidden; };
@@ -456,16 +499,16 @@
   function creer() {
     const AC = W.AudioContext || W.webkitAudioContext; if (!AC) return;
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
-    taux = Math.min(48000, ctx.sampleRate); bus = console_(ctx, ctx.destination); bus.fondu.gain.value = 0;
+    taux = Math.min(48000, ctx.sampleRate); bus = console_(ctx, ctx.destination); bus.fondu.gain.value = 0; bus.canalEffets.gain.value = canaux.effets ? 1 : 0;
     ctx.onstatechange = garde(function () { if (ctx.state === 'running') vide(); });
     // iOS n'autorise le son qu'au relâcher du doigt, et le recoupe après un appel : on relance à chaque geste si besoin
-    const reveil = garde(function () { if (!muet && !cache() && ctx.state !== 'running') sur(ctx.resume()); });
+    const reveil = garde(function () { if (!muet && !cache() && ctx.state !== 'running') sur(ctx.resume()); musique.regler(); });
     ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { W.addEventListener(n, reveil, { capture: true, passive: true }); });
     D.addEventListener('visibilitychange', garde(etat)); W.addEventListener('pageshow', garde(etat));
     W.addEventListener('pagehide', garde(function () { sur(ctx.suspend()); }));
     // ordre de préparation : d'abord ce qu'on entend en premier
     // deux files en parallèle : une ambiance longue à calculer ne retarde jamais un effet
-    files[0] = ['tap', 'carte', 'pose', 'pioche', 'erreur', 'sifflet', 'passe', 'frappe', 'interception', 'transversale', 'suspense', 'but', 'arret', 'des', 'carton', 'corner', 'poteau', 'sifflet_fin', 'victoire'];
+    files[0] = ['tap', 'carte', 'pose', 'pioche', 'erreur', 'sifflet', 'passe', 'frappe', 'interception', 'transversale', 'suspense', 'but', 'arret', 'des', 'carton', 'corner', 'impact', 'impact_fin', 'sifflet_faute', 'zone', 'plongeon', 'drapeau', 'poteau', 'sifflet_fin', 'victoire'];
     files[1] = ['foule', 'tambours', 'clameur', 'lointain', 'claques'];
     suivant(0); setTimeout(garde(function () { suivant(1); }), 60);
   }
@@ -483,7 +526,7 @@
     if (muet || cache()) {
       g.setTargetAtTime(0, t, 0.05); endort = setTimeout(garde(function () { if (muet || cache()) sur(ctx.suspend()); }), 300);
     } else { if (ctx.state !== 'running') sur(ctx.resume()); g.setTargetAtTime(1, t, 0.09); }
-    pulse();
+    musique.regler(); pulse();
   }
 
   // sons demandés avant d'être prêts : joués s'ils arrivent encore à temps, sinon oubliés
@@ -506,7 +549,7 @@
     s.onended = function () { const i = actifs.indexOf(voix); if (i >= 0) actifs.splice(i, 1); if (suspens === voix) suspens = null; g.disconnect(); };
     if (actifs.length > 12) { const v = actifs.shift(); v.g.gain.setTargetAtTime(0, t, 0.02); try { v.s.stop(t + 0.1); } catch (e) { /* fini */ } }
     s.start(t);
-    if (r.duck) { const d = bus.retrait.gain; d.cancelScheduledValues(t); d.setTargetAtTime(r.duck[0], t, 0.05); d.setTargetAtTime(1, t + r.duck[1], 0.5); }
+    if (r.duck) { const d = bus.retrait.gain; d.cancelScheduledValues(t); d.setTargetAtTime(r.duck[0], t, 0.05); d.setTargetAtTime(1, t + r.duck[1], 0.5); if (r.duck[1] > 1) musique.effacer(0.3, r.duck[1]); }
   }
 
   /* Nappes en boucle : le même tampon lu à deux endroits, à gauche et à droite, donne une tribune large pour presque rien */
@@ -532,7 +575,7 @@
     const match = mode === 'match', menu = mode === 'menu', tau = mode === 'off' ? 0.35 : 0.8;
     nappe('foule', bus.air, match ? 0.62 + 0.3 * exc : menu ? 0.4 : 0, tau);
     nappe('clameur', bus.air, match ? 0.95 * Math.pow(exc, 1.5) : 0, tau);
-    nappe('tambours', bus.tribune, menu ? 0.42 : 0, tau);
+    nappe('tambours', bus.tribune, menu && !canaux.musique ? 0.42 : 0, tau); // la musique a déjà son rythme
     bus.air.frequency.cancelScheduledValues(ctx.currentTime);
     bus.air.frequency.setTargetAtTime(match ? 1500 + 5500 * exc : 750, ctx.currentTime, tau);
   }
@@ -557,6 +600,69 @@
     }), 2000 + Math.random() * 3000);
   }
 
+  /* ------------------------------------------------------------------- voix
+     Commentaires en français, préenregistrés avec Piper. Une seule phrase à la fois : la plus importante l'emporte. */
+  const VOIX = { // variantes, priorité
+    envoi: [3, 3], but: [5, 9], arret: [4, 7], faute: [3, 5], jaune: [2, 6], rouge: [2, 8], horsjeu: [2, 5], corner: [2, 4], penalty: [2, 7], coupfranc: [2, 6], mitemps: [1, 6], fin: [1, 6], victoire: [2, 8]
+  };
+  const paroles = {}, derniereVar = {}; let parole = null;
+  function chargerVoix(f) {
+    if (!paroles[f]) paroles[f] = W.fetch('assets/sons/voix/' + f + '.mp3').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function (b) { return new Promise(function (ok, ko) { const p = ctx.decodeAudioData(b, ok, ko); if (p && p.catch) p.catch(ko); }); }) // forme à rappels : vieux Safari
+      .catch(function () { delete paroles[f]; return null; });
+    return paroles[f];
+  }
+  function parler(nom, apres) {
+    const v = VOIX[nom]; if (!v || !ctx || !canaux.voix || cache()) return;
+    if (parole && parole.prio > v[1] && ctx.currentTime < parole.fin) return;
+    let i = 1 + Math.floor(Math.random() * v[0]); if (v[0] > 1 && i === derniereVar[nom]) i = i % v[0] + 1; derniereVar[nom] = i;
+    const demande = maintenant(), moi = parole = { prio: v[1], fin: ctx.currentTime + 2, s: null }, avant = parler.src;
+    chargerVoix(nom + '-' + i).then(garde(function (b) {
+      const retard = (maintenant() - demande) / 1000; if (!b || parole !== moi || !canaux.voix || ctx.state !== 'running' || retard > (apres || 0) + 0.7) return;
+      const t = ctx.currentTime + Math.max(0, (apres || 0) - retard);
+      if (avant && avant.fin > t) { avant.g.gain.setTargetAtTime(0, t, 0.03); try { avant.s.stop(t + 0.15); } catch (e) { /* finie */ } }
+      const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(bus.voix); s.start(t); moi.fin = t + b.duration; parler.src = { s: s, g: g, fin: moi.fin };
+      s.onended = function () { g.disconnect(); if (parole === moi) parole = null; };
+      const d = bus.retrait.gain; d.setTargetAtTime(0.5, t, 0.08); d.setTargetAtTime(1, t + b.duration, 0.4); musique.effacer(0.25, t - ctx.currentTime + b.duration);
+    }));
+  }
+
+  /* ---------------------------------------------------------------- musique
+     Quatre morceaux en rotation : on reprend là où la dernière visite s'est arrêtée. Lecture au fil de l'eau, un seul fichier à la fois. */
+  const MORCEAUX = [
+    { f: 'funky-pop', titre: 'Funky Pop' }, { f: '50-over-the-speed-limit', titre: '50 Over The Speed Limit' },
+    { f: 'retro-synths', titre: 'Retro Synths' }, { f: 'back-in-the-80s', titre: 'Back In The 80s' }
+  ];
+  const musique = (function () {
+    let el = null, i = -1, echecs = 0, pause = 0, annonce = -1;
+    const voulue = function () { return !!ctx && canaux.musique && !cache() && mode !== 'off'; };
+    function preparer() {
+      if (el) return; el = new W.Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+      try { i = (parseInt(W.localStorage.getItem('shukik.morceau'), 10) || 0) % MORCEAUX.length - 1; } catch (e) { i = -1; } if (i < -1) i = -1;
+      ctx.createMediaElementSource(el).connect(bus.musique);
+      el.addEventListener('ended', garde(function () { suivante(); }));
+      el.addEventListener('error', garde(function () { if (++echecs < MORCEAUX.length) suivante(); }));
+      el.addEventListener('playing', garde(function () { echecs = 0; if (annonce !== i) { annonce = i; W.dispatchEvent(new CustomEvent('shukik:morceau', { detail: { titre: MORCEAUX[i].titre, artiste: 'HoliznaCC0' } })); } }));
+      suivante(true);
+    }
+    function suivante(sansLire) {
+      i = (i + 1) % MORCEAUX.length; el.src = 'assets/sons/musique/' + MORCEAUX[i].f + '.mp3';
+      try { W.localStorage.setItem('shukik.morceau', String((i + 1) % MORCEAUX.length)); } catch (e) { /* mémoire indisponible */ }
+      if (!sansLire && voulue()) sur(el.play());
+    }
+    return {
+      regler: garde(function () { // seul endroit qui lance, arrête ou dose la musique
+        if (!ctx) return; clearTimeout(pause); const t = ctx.currentTime, g = bus.musique.gain; g.cancelScheduledValues(t);
+        if (!voulue()) { g.setTargetAtTime(0, t, 0.12); if (el && !el.paused) pause = setTimeout(function () { if (!voulue()) el.pause(); }, 500); return; }
+        preparer(); g.setTargetAtTime(mode === 'match' ? 0.13 : 0.42, t, 0.6); // en match, elle reste derrière la tribune
+        if (el.paused) sur(el.play());
+      }),
+      effacer: garde(function (niveau, d) { const g = bus.retraitMusique.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(niveau, t, 0.08); g.setTargetAtTime(1, t + d, 0.6); }),
+      suivante: garde(function () { if (el) suivante(); }),
+      etat: function () { return { i: i, lit: !!el && !el.paused, t: el ? el.currentTime : 0, src: el ? el.src : '' }; }
+    };
+  })();
+
   /* --------------------------------------------------------------------- API */
 
   S.Audio = {
@@ -566,17 +672,29 @@
       etat(); dose();
     }),
     play: garde(function (nom) {
-      if (!ctx || muet || cache() || !Object.prototype.hasOwnProperty.call(R, nom)) return;
+      if (!ctx || !canaux.effets || cache() || !Object.prototype.hasOwnProperty.call(R, nom)) return;
       const t = maintenant(); if (t - (dernier[nom] || -1e4) < 35) return; dernier[nom] = t;
       if (tampons[nom] && ctx.state === 'running') return lance(nom);
       if (!tampons[nom]) { const f = files[0], i = f.indexOf(nom); if (i > 0) { f.splice(i, 1); f.unshift(nom); } }
       attente.push({ nom: nom, t: t });
     }),
-    ambience: garde(function (m) { mode = m === 'menu' || m === 'match' ? m : 'off'; if (ctx) { dose(); pulse(); } }),
+    ambience: garde(function (m) { mode = m === 'menu' || m === 'match' ? m : 'off'; if (ctx) { dose(); musique.regler(); pulse(); } }),
     excite: garde(function (x) { x = +x; exc = x > 0 ? Math.min(1, x) : 0; if (ctx) dose(); }),
-    setMuted: garde(function (b) { muet = !!b; try { W.localStorage.setItem(CLE, muet ? '1' : '0'); } catch (e) { /* mémoire indisponible */ } etat(); }),
-    get muted() { return muet; },
+    // canaux : 'musique', 'effets', 'voix'
+    actif: function (n) { return !!canaux[n]; },
+    regler: garde(function (n, oui) {
+      if (!(n in canaux)) return; canaux[n] = !!oui; muet = toutCoupe();
+      try { W.localStorage.setItem(CLE, JSON.stringify(canaux)); } catch (e) { /* mémoire indisponible */ }
+      if (ctx) {
+        const t = ctx.currentTime; bus.canalEffets.gain.setTargetAtTime(canaux.effets ? 1 : 0, t, 0.05); dose();
+        if (!canaux.voix && parler.src) { parler.src.g.gain.setTargetAtTime(0, t, 0.03); try { parler.src.s.stop(t + 0.15); } catch (e) { /* finie */ } parole = null; }
+      }
+      etat();
+    }),
+    dire: garde(parler), // dire('but', délai en s)
+    preparerVoix: garde(function () { if (ctx && canaux.voix) Object.keys(VOIX).forEach(function (n) { for (let j = 1; j <= VOIX[n][0]; j++) chargerVoix(n + '-' + j); }); }),
+    morceauSuivant: garde(function () { musique.suivante(); }),
     // réservé à test-audio.html
-    _test: { noms: Object.keys(R), ambiances: Object.keys(A), rend: rend, bus: console_, etat: function () { return { ctx: ctx && ctx.state, mode: mode, exc: exc, prets: Object.keys(tampons), nappes: Object.keys(nappes), actifs: actifs.length, bus: bus }; } }
+    _test: { musique: musique, canaux: canaux, parole: function () { return parole; }, noms: Object.keys(R), ambiances: Object.keys(A), rend: rend, bus: console_, etat: function () { return { ctx: ctx && ctx.state, mode: mode, exc: exc, prets: Object.keys(tampons), nappes: Object.keys(nappes), actifs: actifs.length, bus: bus }; } }
   };
 })(window.SHUKIK = window.SHUKIK || {});

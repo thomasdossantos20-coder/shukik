@@ -871,7 +871,7 @@
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });
     construire(m); vitesse(m);
-    scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
+    scene('joueurs', m.opt.players.map(p => p.avatar)); scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesurer(m));
     setTimeout(() => { if (m === cur && S.Arbitre) S.Arbitre.prechargerTout(); }, 1200); S.Audio && S.Audio.preparerVoix && S.Audio.preparerVoix(); // après l'ouverture du match, pour ne rien ralentir

@@ -166,10 +166,11 @@
         regle(['inter1', 'inter2'], 'Interception', 'Il te faut un joueur à 1 ou 2 cases de la balle, selon la carte. Tu rejoues aussitôt.') +
         regle(['faute'], 'Faute', 'Il te faut un joueur juste à côté de la balle. Tu rejoues, avec un carton jaune. Deux jaunes dans la même mi-temps : carton rouge, tu perds un joueur jusqu’à la fin.') +
         regle(['horsjeu'], 'Hors-jeu', 'Un attaquant sans ballon est dans ton camp, derrière tous tes joueurs ? Tu reprends la balle.') +
-        '<h2>Le duel</h2>' +
+        '<h2>Marquer</h2>' +
         regle(['tir'], 'Tir', 'Le tireur choisit en secret gauche, centre ou droite. Le gardien aussi. Même côté : arrêté. Sinon, but !|Tir depuis la SHUKIK-ZONE : le gardien couvre 1 côté. Juste autour : il en couvre 2.') +
         regle(['arret', 'corner'], 'Arrêt et Corner', 'Sur un tir depuis la SHUKIK-ZONE, ces cartes font couvrir 2 côtés au gardien. Avec Corner, l’attaquant garde la balle dans un coin.') +
-        regle(['faute'], 'Penalty et coup franc', 'Une Faute jouée en attaque : penalty dans la SHUKIK-ZONE (le gardien couvre 1 côté), coup franc juste autour (il en couvre 2). Les cartes de parade n’y servent pas.') +
+        regle(['faute'], 'Penalty et coup franc', 'Une Faute jouée en attaque : penalty dans la SHUKIK-ZONE, coup franc juste autour. Ça se joue aux dés, comme dans le jeu classique. Égalité : corner, l’attaquant garde la balle dans un coin. Personne ne reçoit de carton.') +
+        simple('Match nul', 'Cinq tirs au but chacun, aux dés, comme dans le jeu classique.') +
         simple('Lis ton adversaire', 'Ses derniers tirs restent affichés. L’ordinateur, lui aussi, retient tes habitudes.');
     } },
     { id: 'version', t: 'Dans cette version', c: function () {

@@ -372,8 +372,8 @@
     if (a) switch (a.use) {
       case 'move': return 'Touche une case : ' + v + ' au plus, ou une passe.' + (v >= S.STRATEGE.dribble ? ' Dribble permis.' : '');
       case 'shot': return estZone(b) ? 'Duel : tu choisis un côté, le gardien aussi.' : 'Tir de loin : le gardien couvre 2 côtés sur 3.';
-      case 'penalty': return 'Duel : le gardien couvre un seul côté, sans carte.';
-      case 'freekick': return 'Duel : le gardien couvre 2 côtés sur 3.';
+      case 'penalty': return 'Tes 2 dés contre 1. Tu gardes le plus haut.';
+      case 'freekick': return 'Ton dé contre celui du gardien.';
       case 'steal': return 'Ton joueur le plus proche prend la balle, et tu rejoues.';
       case 'foul': return 'Tu rejoues, mais tu prends un carton jaune.';
       case 'offside': return 'Un attaquant est derrière ta défense : balle à toi.';
@@ -408,7 +408,7 @@
   function aidesStratege(m) {
     const L = m.L, b = m.g.state.ball;
     if (L.fini) aide(m, 's.jeter', 'Jeter une carte n\'est jamais perdu : tu gagnes 2 pas pour replacer tes joueurs.');
-    else if (L.attacking && G.isZone(b, L.player)) aide(m, 's.zone', 'Devant le but ! Une carte Tir ou Faute lance un duel : choisis un côté que le gardien ne couvre pas.');
+    else if (L.attacking && G.isZone(b, L.player)) aide(m, 's.zone', 'Devant le but ! Tir : choisis un côté que le gardien ne couvre pas. Faute : penalty, aux dés.');
     else if (L.attacking) aide(m, 's.attaque', 'Le porteur n\'avance qu\'avec une carte. Un adversaire bloque sa case : contourne-le, passe à un coéquipier, ou dribble avec un 3 ou un 4.');
     else aide(m, 's.defense', 'Tes joueurs bloquent leur case. Mets-toi sur le chemin de la balle, ou approche-toi pour jouer Interception ou Faute.');
   }
@@ -428,11 +428,11 @@
   // duel : un côté pour le tireur, un ou deux pour le gardien
   function duel(m, L) {
     const vise = L.phase === 'aim', p = L.player, att = L.duel.attacker, e = m.volet = $('div', 'm-parade m-volet m-duel'), st = m.g.state;
-    dire(m, '', ''); if (L.duel.kind === 'shootout') tableauTirs(m, att);
+    dire(m, '', '');
     e.appendChild($('h2', '', vise ? 'Où tires-tu ?' : 'Où plonges-tu ?')); const sous = $('p', 'm-sous'), cage = $('div', 'm-cage'), modes = $('div', 'm-modes');
     const jeu = l => { // l : actions proposées
       cage.textContent = ''; const deux = !vise && l[0].sides.length === 2;
-      sous.textContent = vise ? (L.duel.kind === 'freekick' || L.duel.loin ? 'Le gardien couvrira 2 côtés sur 3.' : 'Le gardien couvrira 1 côté' + (L.duel.kind === 'shot' ? ', ou 2 s\'il a une carte Arrêt ou Corner.' : '.'))
+      sous.textContent = vise ? (L.duel.loin ? 'Le gardien couvrira 2 côtés sur 3.' : 'Le gardien couvrira 1 côté, ou 2 s\'il a une carte Arrêt ou Corner.')
         : (deux ? 'Choisis les 2 côtés que tu couvres.' : 'Choisis le côté que tu couvres.') + ' Vu depuis le tireur.';
       l.slice().sort((a, b) => (deux ? b.open - a.open : (vise ? a.side - b.side : a.sides[0] - b.sides[0]))).forEach(a => {
         const c = vise ? [a.side] : a.sides, b = $('button', 'm-coin' + (deux ? ' deux' : '')); b.type = 'button'; b.dataset.a = L.phase;
@@ -711,11 +711,12 @@
       }
 
       case 'diceReady':
+        m.duel = '';
         possession(m, ev.attacker);
         sonEv('sifflet');
         if (ev.kind !== 'shootout') parle(ev.kind === 'penalty' ? 'penalty' : 'coupfranc', .6);
         if (ev.kind === 'shootout') jouerScene(ev);
-        else await Promise.all([jouerScene(ev), bande(m, ev.kind === 'penalty' ? 'Penalty !' : 'Coup franc !', { ton: 'rouge', sous: m.strat ? (ev.kind === 'penalty' ? 'Le gardien couvre 1 côté' : 'Le gardien couvre 2 côtés') : ev.kind === 'penalty' ? '2 dés contre 1' : '1 dé contre 1', duree: 950 })]);
+        else await Promise.all([jouerScene(ev), bande(m, ev.kind === 'penalty' ? 'Penalty !' : 'Coup franc !', { ton: 'rouge', sous: ev.kind === 'penalty' ? '2 dés contre 1' : '1 dé contre 1', duree: 950 })]);
         break;
 
       case 'dice':
@@ -742,7 +743,7 @@
         q.main.hidden = true; q.tab.hidden = false; q.piles.hidden = true; tableauTirs(m, p); jouerScene(ev);
         await ecran(m, 'm-mitemps', f => {
           f.appendChild($('h2', '', 'Tirs au but')); grandScore(m, f);
-          f.appendChild($('p', 'm-sous', m.strat ? '5 tirs chacun, puis un par un. Le tireur choisit un côté, le gardien aussi.' : '5 tirs chacun, puis un par un. Le tireur garde le plus haut de ses 2 dés, un double s\'additionne. Le gardien lance 1 dé.'));
+          f.appendChild($('p', 'm-sous', '5 tirs chacun, puis un par un. Le tireur garde le plus haut de ses 2 dés, un double s\'additionne. Le gardien lance 1 dé.'));
         }, [{ t: 'C\'est parti', v: 'ok' }]);
         break;
 
@@ -898,7 +899,6 @@
     if (L.phase === 'save') dire(m, m.noms[1] + ' plonge...', '');
     if (L.phase === 'aim') dire(m, m.noms[1] + ' s\'apprête à tirer', 'Il choisit son côté.');
     if (L.phase === 'dive') dire(m, m.noms[1] + ' se prépare', 'Son gardien choisit où plonger.');
-    if ((L.phase === 'aim' || L.phase === 'dive') && L.duel.kind === 'shootout') tableauTirs(m, L.duel.attacker);
     await FX.wait(a.type === 'keep' ? 160 : a.type === 'step' || a.type === 'end' ? 280 : a.type === 'discard' || a.type === 'pass' ? 260 + Math.random() * 160 : 500 + Math.random() * 400);
     await porte(m);
     return derouler(m, m.g.act(a));

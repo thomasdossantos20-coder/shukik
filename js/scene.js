@@ -80,8 +80,8 @@
     const scene = new T.Scene();
     const cam = new T.PerspectiveCamera(45, 1, 0.1, 400);
 
-    const hemi = new T.HemisphereLight(0xdcebff, 0x9fb87a, 1.15); scene.add(hemi);
-    const sun = new T.DirectionalLight(0xfff6e6, 3.0); scene.add(sun); scene.add(sun.target);
+    const hemi = new T.HemisphereLight(0xe2e6ff, 0x9a9cc0, 1.12); scene.add(hemi);
+    const sun = new T.DirectionalLight(0xfff1dc, 3.05); scene.add(sun); scene.add(sun.target);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     const SUN = v3(-0.55, 1.25, 0.5).normalize();
     function shadowBox(x, z, r) {
@@ -435,27 +435,7 @@
     };
     const cellPos = c => { const r = cellRect(c); return v3((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2); };
 
-    (function sky() {
-      const t = cv(2048, 1024, function (g, w, h) {
-        const gr = g.createLinearGradient(0, 0, 0, h * .56);
-        gr.addColorStop(0, '#0631b8'); gr.addColorStop(.45, '#0d55e0'); gr.addColorStop(.8, '#2f8bff'); gr.addColorStop(1, '#8fd0ff');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-        const R = seeded(4242);
-        // traînées de nuages au pinceau, qui convergent vers le zénith
-        g.lineCap = 'round';
-        for (let i = 0; i < 30; i++) {
-          const x = (i + R() * .9) / 30 * w, y0 = h * (.455 - R() * .15), len = h * (.07 + R() * .17), tilt = Math.sin(x / w * TAU * 3) * 120 + (R() - .5) * 80, big = .6 + R() * .8, L0 = Math.hypot(tilt, len), ux = tilt / L0, uy = -len / L0, ph = R() * 9;
-          for (let pass = 0; pass < 2; pass++) for (let s = 0; s < 150 * big; s++) {
-            const k = R(), env = Math.sin(Math.PI * Math.min(1, k * 1.15 + .04)) * (.55 + .45 * Math.sin(k * 11 + ph)); if (env < .12) continue;
-            const off = (R() + R() + R() - 1.5) * 26 * big * env, l = (10 + R() * 42) * big * (.5 + env), px = x + ux * L0 * k - uy * off, py = y0 + uy * L0 * k + ux * off, jit = (R() - .5) * .35;
-            g.strokeStyle = pass ? '#ffffff' : 'rgba(150,208,255,.8)'; g.lineWidth = (pass ? .8 : 1.6) + R() * 3.4 * env * big;
-            g.beginPath(); g.moveTo(px + (pass ? 0 : 4), py + (pass ? 0 : 3)); g.lineTo(px + (ux - uy * jit) * l, py + (uy + ux * jit) * l); g.stroke();
-          }
-        }
-      });
-      const m = new T.Mesh(new T.SphereGeometry(180, 40, 20), new T.MeshBasicMaterial({ map: t, side: T.BackSide, depthWrite: false, fog: false }));
-      m.renderOrder = -10; m.position.y = -6; scene.add(m);
-    })();
+    S.Ciel.creer(T, { cv: cv, seeded: seeded, scene: scene }); // js/ciel.js
 
     // herbe, craie, ombres et touffes : js/pelouse.js
     const pelouse = S.Pelouse.creer(T, { cv: cv, seeded: seeded, W: W, L: L, D: D, ZW: ZW, ZF: S.BOARD.freeKickRows + 1, MX: MX, MZ: MZ, scene: scene });

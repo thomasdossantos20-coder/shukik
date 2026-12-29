@@ -281,3 +281,9 @@
 /* pendant la case « But ! », la consigne laisse la place aux lettres */
 .m-info, .m-aide { transition: opacity .12s; }
 body:has(.fb-case) .m-info, body:has(.fb-case) .m-aide { opacity: 0; }
+
+/* ---------- à deux téléphones ---------- */
+.m-reseau { position: absolute; z-index: 20; left: 50%; top: calc(var(--sat) + 150px); translate: -50% 0; width: max-content; max-width: min(320px, 74vw); padding: 8px 18px 9px; background: var(--rouge); color: var(--blanc); font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; }
+.m-reseau[hidden] { display: none; }
+.large .m-reseau { top: calc(var(--sat) + 84px); }
+.m.reprise { visibility: hidden; }

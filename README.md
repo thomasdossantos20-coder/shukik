@@ -1,6 +1,6 @@
 # Shukik
 
-Version web du jeu de cartes de football Shukik. Se joue à deux sur le même écran ou contre l'ordinateur, sur téléphone, tablette et ordinateur.
+Version web du jeu de cartes de football Shukik. Se joue contre l'ordinateur, à deux sur le même écran ou en ligne sur deux téléphones, sur téléphone, tablette et ordinateur.
 
 Jouer : https://thomasdossantos20-coder.github.io/shukik/
 
@@ -21,6 +21,7 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/match.js`, `js/fx.js` | L'interface du match et les effets |
 | `js/menus.js`, `js/avatar.js`, `js/rules.js` | L'accueil, les avatars, le livret de règles |
 | `js/arbitre.js` | L'arbitre et le juge de touche animés |
+| `js/reseau.js` | Le salon en ligne. Passe par des relais MQTT publics gratuits, sans garantie de service (liste `RELAIS`). Augmenter `VERSION` si les règles changent |
 | `js/audio.js` | Les bruitages, les voix et la musique |
 | `assets/cards/` | Les cartes |
 | `assets/arbitre/` | L'arbitre, rendu par les scripts de `outils/blender/` |

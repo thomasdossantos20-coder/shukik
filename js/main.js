@@ -10,7 +10,11 @@
     Promise.race([ready, new Promise(function (r) { setTimeout(r, 4000); })]).then(function () {
       S.Scene && S.Scene.setMode('menu');
       S.Audio && S.Audio.ambience('menu');
-      S.Menus && S.Menus.show('accueil');
+      // lien de salon, ou page rechargée en plein match : on reprend là où on en était
+      const lien = /[?&]salon=([^&#]*)/.exec(location.search), code = lien && S.Reseau ? S.Reseau.propre(decodeURIComponent(lien[1].replace(/%(?![0-9a-f]{2})/gi, ''))) : '';
+      if (S.Reseau && S.Reseau.reprendre(code)) S.Menus.show('salon');
+      else if (lien && S.Reseau && S.Reseau.possible()) S.Menus.show('joueurs', { invite: true, code: code });
+      else S.Menus && S.Menus.show('accueil');
       if (splash) { splash.classList.add('fin'); setTimeout(function () { splash.remove(); }, 500); }
     });
   }

@@ -154,7 +154,7 @@
         this.p.push(q.x, q.y, q.z); this.n.push(nn.x, nn.y, nn.z); this.c.push(cr, cg, cb);
         const uv = o.uv ? o.uv(1 - i / seg, j / (m - 1)) : [0.97, 0.03]; this.u.push(uv[0], uv[1]);
         const en = o.enc ? o.enc(1 - i / seg, j / (m - 1)) : [.99, .01]; this.e.push(en[0], en[1]); // trait d'encre : js/encre.js
-        const w = typeof o.bone === 'function' ? o.bone(q.y) : [o.bone || 0, 1, 0, 0];
+        const w = typeof o.bone === 'function' ? o.bone(q.y, j) : [o.bone || 0, 1, 0, 0];
         this.si.push(w[0], w[2], 0, 0); this.sw.push(w[1], w[3], 0, 0);
       }
       for (let j = 0; j < m - 1; j++) for (let i = 0; i < seg; i++) {
@@ -178,7 +178,8 @@
       for (let j = 0; j < pts.length; j++) {
         const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)];
         d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-        u.set(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0).cross(d).normalize(); w.crossVectors(d, u);
+        if (o.axe) u.fromArray(o.axe); else u.set(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0); // o.axe : axe fixe, pour plier sans vriller
+        u.cross(d).normalize(); w.crossVectors(d, u);
         const r = pts[j][3], f = o.flat || 1;
         R.push({ c: pts[j], u: [u.x * r, u.y * r, u.z * r], v: [w.x * r * f, w.y * r * f, w.z * r * f] });
       }
@@ -272,8 +273,9 @@
       const kit = KITS[o.kit], skin = o.skin, q = new Geo(), R = seeded(o.seed || 11), gk = o.kit === 'vert';
       const wT = y => y < 1.0 ? [0, 1, 0, 0] : y < 1.16 ? [0, 1 - (y - 1) / .16, 1, (y - 1) / .16] : y < 1.32 ? [1, 1 - (y - 1.16) / .16, 2, (y - 1.16) / .16] : [2, 1, 0, 0];
       // buste héroïque : épaules larges, taille fine
-      q.loft([[.855, .168, .128], [.90, .165, .122], [1.0, .150, .112], [1.10, .156, .114], [1.22, .182, .126], [1.34, .205, .134], [1.42, .196, .122], [1.475, .135, .095], [1.505, .078, .072], [1.507, .02, .02]], 26, { bone: wT, uv: A(0, 0, 512, 200), enc: E('torse') });
+      q.loft([[.855, .168, .128], [.90, .165, .122], [1.0, .150, .112], [1.10, .156, .114], [1.22, .182, .126], [1.34, .203, .133], [1.415, .176, .119], [1.466, .124, .097], [1.498, .082, .075], [1.507, .02, .02]], 26, { bone: wT, uv: A(0, 0, 512, 200), enc: E('torse') });
       q.loft([[1.46, .092, .070, 0, -.010], [1.49, .068, .064, 0, -.006], [1.53, .056, .060, 0, 0], [1.585, .053, .057, 0, .004]], 14, { bone: 3, color: skin, enc: E('bras') });
+      q.loft([[1.486, .088, .079, 0, -.006], [1.512, .073, .070, 0, -.004], [1.513, .056, .058, 0, -.002]], 18, { bone: 2, color: kit.trim }); // col
       // bassin
       q.loft([[.80, .03, .03], [.815, .13, .105], [.90, .162, .120], [.95, .15, .112]], 14, { bone: 0, color: kit.shorts || kit.base });
       // tête
@@ -284,29 +286,33 @@
       // cheveux
       const hc = o.hair, hy = H0 + .165;
       q.loft([[H0 + .015, .050, .030, 0, -.052], [H0 + .06, .074, .052, 0, -.050], [H0 + .13, .090, .080, 0, -.034], [H0 + .19, .092, .098, 0, -.014], [H0 + .245, .076, .088, 0, -.006], [H0 + .285, .045, .052, 0, -.006], [H0 + .295, .006, .006, 0, -.006]], 16, { bone: 3, color: hc, enc: E('meche') });
-      if (o.style === 'boucles') {
-        for (let i = 0; i < 40; i++) { const a = R() * TAU, e = R() * 1.45, x = Math.cos(a) * Math.cos(e), z = Math.sin(a) * Math.cos(e), y = Math.sin(e); if (z > .5 && y < .45) continue; q.ball(x * .098, hy + .01 + y * .125 - (z < -.3 ? .03 : 0), z * .104 - .008, .034, .034, .034, { bone: 3, color: hc }, 6); }
-      } else {
-        const n = o.style === 'court' ? 40 : 64, len = o.style === 'court' ? .058 : .092;
-        for (let i = 0; i < n; i++) { // mèches
-          const a = i * 2.399 + R() * .5, e = -.75 + 2.2 * (i / n) + R() * .15;
-          let x = Math.cos(a) * Math.cos(e), z = Math.sin(a) * Math.cos(e), y = Math.sin(e);
-          if (z > .30 && y < .42 || y < -.2 && z > -.1) continue;
-          const bx = x * .082, by = hy + y * .118, bz = z * .094 - .008, ll = len * (.75 + R() * .6);
-          const dx = x * .85 + (R() - .5) * .7, dy = y * .5 + (y > .75 ? .10 : -.42), dz = z * .8 - .12 + (R() - .5) * .6, dl = Math.hypot(dx, dy, dz) / ll;
-          q.tube([[bx - x * .02, by - y * .02, bz - z * .02, .032], [bx + dx / dl * .45, by + dy / dl * .45 + .008, bz + dz / dl * .45, .024], [bx + dx / dl, by + dy / dl - .012, bz + dz / dl, .002]], 6, { bone: 3, color: hc, enc: E('meche') });
-        }
-        for (let i = 0; i < 6; i++) { // frange
-          const x = -.062 + i * .025, s = (R() - .5) * .03;
-          q.tube([[x * .9, H0 + .255, .058, .026], [x * 1.12 + s * .5, H0 + .218, .106, .021], [x * 1.2 + s, H0 + .148 + R() * .022, .110, .002]], 6, { bone: 3, color: hc, enc: E('meche') });
-        }
+      const ton = () => new T.Color(hc).offsetHSL((R() - .5) * .012, 0, (R() - .4) * .055), CR = v3(0, .92, -.38).normalize();
+      // mèche plate, effilée, courbée : p départ, t sens, n dehors, L longueur, r largeur, fl envol de la pointe, cu courbe de côté, po poids
+      const meche = (p, t, n, L, r, fl, cu, po) => {
+        const w = v3().crossVectors(n, t).normalize(), c = ton(), pt = v3();
+        q.rings([[0, .9, 0], [.28, 1, .11], [.62, .56, .11], [1, .03, 0]].map(k => { const a = k[0]; pt.copy(p).addScaledVector(t, L * a).addScaledVector(n, L * (k[2] + fl * a * a)).addScaledVector(w, L * cu * a * a); pt.y -= L * po * a * a; const e = r * k[1]; return { c: [pt.x, pt.y, pt.z], u: [w.x * e, w.y * e, w.z * e], v: [n.x * e * .62, n.y * e * .62, n.z * e * .62] }; }), 5, { bone: 3, color: c, enc: E('meche') });
+      };
+      const st = o.style === 'court' ? { n: 150, L: .056, r: .0142, fl: [.10, .50], cu: .8, po: .08 } : o.style === 'boucles' ? { n: 150, L: .064, r: .0165, fl: [.25, .75], cu: 1.5, po: .22 } : { n: 184, L: .092, r: .0145, fl: [.10, .66], cu: 1.1, po: .27 };
+      for (let i = 0; i < st.n; i++) { // elles partent de l'épi, au sommet, et suivent le crâne avant de s'envoler
+        const y = 1 - 1.72 * (i + .5) / st.n, a = i * 2.39996 + R() * .4, c = Math.sqrt(Math.max(0, 1 - y * y)), n = v3(Math.cos(a) * c, y, Math.sin(a) * c);
+        if (n.z > .30 && y < .46 || y < -.16 && n.z > -.1 || y < .12 && n.z > .12) continue;
+        const t = n.clone().multiplyScalar(n.dot(CR)).sub(CR); if (t.lengthSq() < .05) t.set(R() - .5, 0, R() - .2);
+        t.normalize().addScaledVector(v3().crossVectors(n, t), (R() - .5) * .9).normalize();
+        const f = st.fl[0] + (st.fl[1] - st.fl[0]) * R() * (y < -.3 ? .75 : 1), leve = y > .55 && R() < .34; // quelques épis se redressent
+        meche(v3(n.x * .083, hy + n.y * .114, n.z * .094 - .008), t, n, st.L * (.7 + R() * .75), st.r * (.75 + R() * .5), leve ? f + .22 : f, (R() - .5) * st.cu, st.po * (leve ? 0 : Math.max(0, .35 + y * .65)));
       }
-      // bras et jambes
+      // frange : des mèches fines balayées d'un côté, de longueurs inégales
+      const nf = o.style === 'pics' ? 11 : 9, bas = o.style === 'pics' ? .142 : o.style === 'court' ? .192 : .176, sens = R() < .5 ? -1 : 1;
+      for (let i = 0; i < nf; i++) {
+        const x = -.066 + .132 * i / (nf - 1), d = sens * (.012 + R() * .024), y1 = H0 + bas + R() * .036 + Math.abs(x) * .12, zz = Math.sqrt(Math.max(.2, 1 - x * x / .0085)), c = { bone: 3, color: ton(), enc: E('meche') };
+        q.tube([[x * .82, H0 + .262, .048 * zz, .0145], [x * 1.05 + d * .2, H0 + .232, .092 * zz, .0150], [x * 1.12 + d * .6, (H0 + .232 + y1) / 2, .113 * zz, .0098], [x * 1.12 + d * 1.5, y1, .113 * zz, .0008]], 5, c);
+      }      // bras et jambes
       [[-1, 4, 10], [1, 7, 13]].forEach(function (s) {
         const x = s[0] * .215, b = s[1], h = s[2], lx = s[0] * .098;
-        q.ball(x - s[0] * .012, 1.425, 0, .082, .078, .080, { bone: b, color: kit.base }, 10);
-        q.loft([[1.245, .080, .084, x], [1.30, .079, .084, x], [1.37, .080, .084, x], [1.41, .074, .078, x], [1.44, .05, .05, x]], 14, { bone: b, color: kit.base, enc: E('manche') });
-        q.loft([[1.222, .083, .087, x], [1.252, .0835, .0875, x], [1.253, .078, .082, x]], 14, { bone: b, color: kit.trim });
+        // manche d'un seul tenant : elle part du col, suit l'épaule et tombe sur le bras. [x, y, angle, rayon, profondeur, part du bras]
+        const ep = [[.215, 1.245, 90, .080, .085, 1], [.215, 1.29, 90, .078, .084, 1], [.213, 1.335, 84, .079, .086, 1], [.204, 1.374, 66, .077, .087, .92], [.184, 1.401, 44, .070, .085, .68], [.154, 1.417, 26, .061, .080, .36], [.115, 1.428, 18, .052, .072, .1], [.07, 1.44, 16, .040, .058, 0]];
+        q.rings(ep.map(r => { const f = r[2] * Math.PI / 180; return { c: [s[0] * r[0], r[1], 0], u: [Math.sin(f) * r[3], s[0] * Math.cos(f) * r[3], 0], v: [0, 0, r[4]] }; }), 16, { bone: (y, j) => [b, ep[j][5], 2, 1 - ep[j][5]], color: kit.base, enc: E('manche') });
+        q.loft([[1.222, .083, .088, x], [1.251, .0835, .0885, x], [1.258, .0785, .0835, x]], 16, { bone: b, color: kit.trim });
         const arm = gk ? kit.base : skin;
         q.loft([[1.115, .037, .039, x], [1.14, .041, .044, x, .001], [1.175, .047, .054, x, .005], [1.21, .050, .060, x, .006], [1.25, .050, .056, x, .002], [1.30, .046, .05, x]], 13, { bone: b, color: arm, enc: E(gk ? 'manche' : 'bras') });
         q.ball(x, 1.14, 0, .041, .042, .043, { bone: b + 1, color: arm }, 8);
@@ -318,9 +324,13 @@
           for (let f = 0; f < 4; f++) q.tube([[x - .042 + f * .028, .80, .008, .017], [x - .050 + f * .033, .745, .012, .019], [x - .052 + f * .034, .715, .014, .008]], 6, { bone: b + 2, color: '#f6f7fa' });
           q.tube([[x + -s[0] * .04, .845, .02, .017], [x + -s[0] * .078, .81, .034, .018], [x + -s[0] * .088, .79, .038, .006]], 6, { bone: b + 2, color: '#f6f7fa' });
         } else {
-          q.ball(x, .848, .004, .031, .044, .040, { bone: b + 2, color: skin }, 9);
-          for (let f = 0; f < 4; f++) { const fz = -.026 + f * .019; q.tube([[x + s[0] * .012, .835, fz, .0125], [x + s[0] * .010, .806, fz + .002, .0135], [x - s[0] * .012, .794, fz + .003, .0125], [x - s[0] * .028, .812, fz + .003, .010], [x - s[0] * .028, .822, fz + .003, .002]], 6, { bone: b + 2, color: skin }); }
-          q.tube([[x - s[0] * .02, .865, .025, .014], [x - s[0] * .03, .83, .042, .013], [x - s[0] * .022, .805, .04, .006]], 5, { bone: b + 2, color: skin });
+          // paume plate, doigts à demi repliés vers la cuisse, pouce devant
+          const k = -s[0], M = { bone: b + 2, color: skin };
+          q.loft([[.806, .012, .034, x, .002], [.818, .018, .041, x, .003], [.845, .021, .042, x, .004], [.872, .022, .034, x, .003], [.892, .023, .026, x], [.91, .024, .023, x]], 12, { bone: b + 2, color: skin, enc: E('main') });
+          [[-.031, .060, .0100], [-.011, .073, .0112], [.010, .077, .0114], [.030, .068, .0108]].forEach((d, f) => { // auriculaire, annulaire, majeur, index
+            const l = d[1], r = d[2], e = (f - 1.5) * .003, pt = (a, h, m, n) => [x + k * a * l, .812 - h * l, d[0] + e * m, r * n];
+            q.tube([[x, .832, d[0], r * .8], pt(-.10, 0, .2, 1.16), pt(-.10, .24, .5, .96), pt(-.02, .46, .8, 1.08), pt(.14, .66, .9, .92), pt(.36, .80, 1, .94), pt(.56, .84, 1, .74), pt(.64, .845, 1, .08)], 8, { bone: b + 2, color: skin, axe: [0, 0, 1] }); });
+          q.tube([[x, .884, .018, .012], [x + k * .010, .858, .040, .0165], [x + k * .017, .832, .053, .0135], [x + k * .022, .810, .057, .0132], [x + k * .027, .792, .056, .0095], [x + k * .029, .786, .055, .001]], 8, { bone: b + 2, color: skin, axe: [1, 0, 0] });
         }
         // cuisse, short, genou, chaussette, crampons
         q.loft([[.655, .112, .118, lx * 1.12], [.74, .106, .115, lx * 1.06], [.85, .094, .112, lx * .98], [.93, .078, .10, lx * .9], [.95, .02, .02, lx * .9]], 18, { bone: h, uv: A(0, 400, 300, 90), enc: E('short') });

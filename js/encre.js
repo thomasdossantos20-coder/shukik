@@ -9,7 +9,7 @@
    ===================================================================== */
 (function (S) {
   'use strict';
-  const Z = { torse: [0, 0, 1024, 384], short: [0, 388, 508, 184], cuisse: [516, 388, 248, 184], manche: [772, 388, 248, 184], bras: [0, 580, 248, 184], avant: [256, 580, 248, 184], bas: [516, 580, 248, 184], meche: [772, 580, 248, 184], crampon: [0, 772, 248, 120], visage: [256, 772, 120, 120] };
+  const Z = { torse: [0, 0, 1024, 384], short: [0, 388, 508, 184], cuisse: [516, 388, 248, 184], manche: [772, 388, 248, 184], bras: [0, 580, 248, 184], avant: [256, 580, 248, 184], bas: [516, 580, 248, 184], meche: [772, 580, 248, 184], crampon: [0, 772, 248, 120], visage: [256, 772, 120, 120], main: [388, 772, 184, 120] };
   const zone = n => { const z = Z[n]; return (u, v) => [(z[0] + u * z[2]) / 1024, 1 - (z[1] + (1 - v) * z[3]) / 1024]; };
 
   function dessine(g, seeded) {
@@ -48,6 +48,7 @@
       for (let i = 0; i < 9; i++) { const a = al(0, W), b = al(132, 176); pli(a, b, a + 20, b + al(-7, 7), a + al(34, 60), b + al(-9, 9), al(1.2, 2.6), 3); } });
     dans('meche', () => { for (let i = 0; i < 9; i++) { const x = (i + R() * .6) / 9 * W; trait(x, 184, x + al(-8, 8), 90, x + al(-6, 6), al(0, 50), al(1.6, 4)); } g.fillStyle = O; g.fillRect(0, 128, W, 60); for (let i = 0; i < 12; i++) { const x = al(0, W); trait(x, 130, x, 110, x, al(50, 96), 7, O); } });
     dans('visage', () => { g.fillStyle = '#ffff00'; g.fillRect(-4, -4, 128, 128); }); // canal bleu à 0 : pas de hachures sur le visage
+    dans('main', () => { [.25, .75].forEach(c => { const x = c * W; for (let i = 0; i < 3; i++) trait(x - 14 + i * 13, 98, x - 11 + i * 10, 70, x - 5 + i * 4, 34, 1.7); }); for (let i = 0; i < 4; i++) { const x = W * (.10 + i * .06); trait(x, 104, x + 5, 98, x + 10, 104, 2); } trait(W * .34, 96, W * .46, 70, W * .42, 30, 9, O); trait(W * .84, 96, W * .96, 70, W * .92, 30, 9, O); });
     dans('crampon', () => { for (let i = 0; i < 3; i++) trait(150 + i * 13, 8, 158 + i * 13, 52, 146 + i * 13, 96, 3); for (let i = 0; i < 3; i++) trait(62 + i * 13, 8, 54 + i * 13, 52, 66 + i * 13, 96, 3); trait(0, 100, W / 2, 92, W, 100, 3); });
   }
 

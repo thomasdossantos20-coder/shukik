@@ -154,6 +154,24 @@
         '<ul class="lances">' + lance([6, 2], 6, 4, 'Marqué', 'ok') + lance([2, 2], 4, 4, 'Manqué', 'eg') + lance([1, 3], 3, 5, 'Manqué', 'ko') + '</ul>' +
         simple('Toujours à égalité ?', 'On continue coup par coup, jusqu’à ce qu’un des deux joueurs gagne la partie.');
     } },
+    { id: 'stratege', t: 'Mode Stratège', c: function () {
+      const R = S.STRATEGE, P = R.paquet, n = Object.keys(P).reduce(function (a, k) { return a + P[k]; }, 0);
+      return '<p class="intro">Même jeu, mêmes cartes, mais tu places tes joueurs et tu choisis ta pioche. ' + R.tours + ' tours chacun par mi-temps.</p>' +
+        simple('Ton équipe', 'Chacun a 3 joueurs sur les cases. La balle est aux pieds de l’un d’eux. Un joueur bloque sa case : l’adversaire doit le contourner.') +
+        regle(['back'], '1. Choisis ta carte', 'Les deux joueurs ont le même paquet de ' + n + ' cartes. À ton tour, regarde ' + R.voir + ' cartes et garde-en une. Les autres repassent dessous.') +
+        simple('2. Fais un pas', 'Déplace gratuitement un de tes joueurs d’une case. Le porteur du ballon, lui, n’avance qu’avec une carte.') +
+        regle(['move2', 'move3'], '3. Joue une carte', 'Déplacement : conduis la balle vers l’avant ou d’un couloir à l’autre, jusqu’au nombre de cases indiqué. Ou passe à un coéquipier à cette distance.|Une passe droite est coupée par un adversaire placé entre les deux. En changeant de couloir, elle passe.|Un 3 ou un 4 dribble un adversaire.') +
+        simple('Ou jette une carte', 'Tu gagnes ' + R.pasJeter + ' pas de plus pour replacer tes joueurs. Un tour n’est jamais perdu.') +
+        '<h2>Prendre la balle</h2>' +
+        regle(['inter1', 'inter2'], 'Interception', 'Il te faut un joueur à 1 ou 2 cases de la balle, selon la carte. Tu rejoues aussitôt.') +
+        regle(['faute'], 'Faute', 'Il te faut un joueur juste à côté de la balle. Tu rejoues, avec un carton jaune. Deux jaunes dans la même mi-temps : carton rouge, tu perds un joueur jusqu’à la fin.') +
+        regle(['horsjeu'], 'Hors-jeu', 'Un attaquant sans ballon est dans ton camp, derrière tous tes joueurs ? Tu reprends la balle.') +
+        '<h2>Le duel</h2>' +
+        regle(['tir'], 'Tir', 'Le tireur choisit en secret gauche, centre ou droite. Le gardien aussi. Même côté : arrêté. Sinon, but !|Tir depuis la SHUKIK-ZONE : le gardien couvre 1 côté. Juste autour : il en couvre 2.') +
+        regle(['arret', 'corner'], 'Arrêt et Corner', 'Sur un tir depuis la SHUKIK-ZONE, ces cartes font couvrir 2 côtés au gardien. Avec Corner, l’attaquant garde la balle dans un coin.') +
+        regle(['faute'], 'Penalty et coup franc', 'Une Faute jouée en attaque : penalty dans la SHUKIK-ZONE (le gardien couvre 1 côté), coup franc juste autour (il en couvre 2). Les cartes de parade n’y servent pas.') +
+        simple('Lis ton adversaire', 'Ses derniers tirs restent affichés. L’ordinateur, lui aussi, retient tes habitudes.');
+    } },
     { id: 'version', t: 'Dans cette version', c: function () {
       const F = S.MATCH.formats;
       return '<p class="intro">Quelques précisions propres à cette version d’essai.</p><ul class="notes">' +

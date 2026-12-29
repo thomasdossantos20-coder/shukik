@@ -211,7 +211,6 @@
       m.avale = true; setTimeout(() => { m.avale = false; }, 60);
       if (e.type === 'pointerup' && dehors && m.attente) {
         const a = coups(m, c.id)[0];
-        if (m.strat && a && a.targets && a.targets.length > 1) { const t = scene('cible', e.clientX, e.clientY); if (t) return jouer(m, { type: 'play', card: c.id, target: t }, el); return placer(m); }
         if (a) return jouer(m, viser(m, a, e.clientX < innerWidth / 2 ? -1 : 1), el);
         if (!m.L.actions.some(x => x.type === 'play') && m.L.actions.some(x => x.type === 'discard')) return jouer(m, { type: 'discard', card: c.id }, el);
         son('erreur');
@@ -232,10 +231,9 @@
 
   function choisir(m, id) {
     if (!m.attente || m.L.phase !== 'turn' || m.L.fini) return;
-    m.sel = id; m.pion = null; son('carte'); scene('clearTargets'); placer(m); panneau(m);
+    m.sel = id; son('carte'); scene('clearTargets'); placer(m); panneau(m);
     const a = id != null && coups(m, id)[0];
     if (a && a.targets && a.targets.length) scene('setTargets', a.targets, t => { if (m === cur && m.attente && m.sel === id) jouer(m, { type: 'play', card: id, target: t }); });
-    if (m.strat && id == null) montrerPions(m);
   }
 
   /* ---------- textes ---------- */
@@ -304,7 +302,6 @@
   function panneau(m) {
     const L = m.L, q = m.q; viderPanneau(m);
     if (!L || !m.attente) return;
-    if (m.strat) return panneauStratege(m);
     const peutPasser = L.actions.some(a => a.type === 'pass');
     const c = m.sel != null && m.mains[m.vue].find(x => x.id === m.sel);
     q.panneau.classList.toggle('avec-carte', !!c);
@@ -343,117 +340,12 @@
   }
   function fermerAide(m) { if (m && !m.q.aide.hidden && performance.now() - m.aideT > 700) m.q.aide.hidden = true; }
   function aides(m) {
-    if (m.strat) return aidesStratege(m);
     const L = m.L, p = L.player, b = m.g.state.ball, adv = m.noms[1 - p];
     if (m.g.state.extraTime) aide(m, 'temps', 'Sabot vide : on ne pioche plus. Chacun joue les cartes de sa main, ou passe.');
     else if (L.attacking && G.isZone(b, p)) aide(m, 'zone', 'Tu es dans la SHUKIK-ZONE ! Carte Tir : tu tires. Carte Faute : penalty. Ni l\'une ni l\'autre ? Jette une carte.');
     else if (L.attacking && L.actions.some(a => a.use === 'freekick')) aide(m, 'cf', 'Partout autour de la SHUKIK-ZONE, coins compris, ta carte Faute vaut un coup franc : ton dé contre le sien.');
     else if (L.attacking) aide(m, 'attaque', 'Tu as la balle. Les cartes vertes la font avancer jusqu\'à la SHUKIK-ZONE, la case devant le but.');
     else aide(m, 'defense', adv + ' a la balle. Interception, Faute ou Hors-jeu te la rendent. Sinon, jette une carte.');
-  }
-
-  /* ================= mode Stratège ================= */
-  const COTE = ['Gauche', 'Centre', 'Droite'];
-  const estZone = t => t.lane === 0;
-  // le but le plus avancé d'une liste de cases
-  const plusLoin = (l, p) => l.slice().sort((a, b) => estZone(b) - estZone(a) || G.dist(a, p) - G.dist(b, p))[0];
-  function montrerPions(m) { // sans carte choisie, le terrain sert à placer ses joueurs
-    if (!m.strat || !m.attente || m.sel != null) return;
-    const l = m.L.actions.filter(a => a.type === 'step'); if (!l.length) return scene('clearTargets');
-    if (m.pion != null) {
-      const a = l.find(x => x.pion === m.pion);
-      if (a) return scene('setTargets', a.targets, t => { if (m === cur && m.attente && m.pion === a.pion) { m.pion = null; jouer(m, { type: 'step', pion: a.pion, target: t }); } });
-      m.pion = null;
-    }
-    scene('setTargets', l.map(a => a.from), t => { const a = l.find(x => x.from.row === t.row && x.from.lane === t.lane); if (m !== cur || !m.attente || !a) return; son('tap'); m.pion = a.pion; panneau(m); montrerPions(m); });
-  }
-  function texteStratege(m, c, a) {
-    const d = def(c), v = d.value, L = m.L, p = L.player, adv = m.noms[1 - p], b = m.g.state.ball;
-    if (a) switch (a.use) {
-      case 'move': return 'Touche une case : ' + v + ' au plus, ou une passe.' + (v >= S.STRATEGE.dribble ? ' Dribble permis.' : '');
-      case 'shot': return estZone(b) ? 'Duel : tu choisis un côté, le gardien aussi.' : 'Tir de loin : le gardien couvre 2 côtés sur 3.';
-      case 'penalty': return 'Tes 2 dés contre 1. Tu gardes le plus haut.';
-      case 'freekick': return 'Ton dé contre celui du gardien.';
-      case 'steal': return 'Ton joueur le plus proche prend la balle, et tu rejoues.';
-      case 'foul': return 'Tu rejoues, mais tu prends un carton jaune.';
-      case 'offside': return 'Un attaquant est derrière ta défense : balle à toi.';
-    }
-    const att = L.attacking;
-    if (d.kind === 'move') return !att ? 'Il faut avoir la balle.' : estZone(b) ? 'Tu es déjà devant le but : il faut tirer.' : 'Chemin bloqué, et personne à qui passer.';
-    if (d.kind === 'tir') return att ? 'On tire depuis la SHUKIK-ZONE, ou juste devant.' : 'Il faut avoir la balle.';
-    if (d.kind === 'inter') return att ? 'Garde-la pour défendre.' : 'Trop loin : il faut un joueur à ' + v + ' case' + s(v) + ' de la balle.';
-    if (d.kind === 'faute') return att ? 'En attaque : dans la SHUKIK-ZONE ou juste autour.' : 'Trop loin : il faut un joueur à côté de la balle.';
-    if (d.kind === 'horsjeu') return 'Il faut un attaquant sans ballon derrière toute ta défense.';
-    return 'Garde-la : sur un tir de ' + adv + ', ton gardien couvre 2 côtés.';
-  }
-  function panneauStratege(m) {
-    const L = m.L, q = m.q, p = L.player, c = m.sel != null && m.mains[m.vue].find(x => x.id === m.sel), pas = L.actions.some(a => a.type === 'step');
-    q.panneau.classList.toggle('avec-carte', !!c);
-    if (!c) {
-      if (m.pion != null) { dire(m, 'Où va-t-il ?', 'Touche une des cases allumées.'); q.actions.appendChild(bouton('Annuler', 'blanc', () => { m.pion = null; panneau(m); montrerPions(m); })); return; }
-      if (L.fini) { dire(m, 'Replace-toi', 'Encore ' + L.pas + ' pas. Touche un de tes joueurs.'); q.actions.appendChild(bouton('Fin du tour', '', () => jouer(m, { type: 'end' }), { a: 'end' })); return; }
-      const use = u => L.actions.some(a => a.use === u), un = pas ? '1 pas gratuit : touche un joueur allumé. ' : '';
-      if (L.attacking) dire(m, use('shot') || use('penalty') ? 'Tu peux tirer !' : 'À toi d\'attaquer', un + (L.actions.some(a => a.type === 'play') ? 'Puis joue une carte.' : 'Puis jette une carte pour 2 pas de plus.'));
-      else dire(m, use('steal') || use('foul') || use('offside') ? 'Tu peux prendre la balle' : 'Défends', un + (L.actions.some(a => a.type === 'play') ? 'Puis joue une carte.' : 'Puis jette une carte pour 2 pas de plus.'));
-      return;
-    }
-    const a = coups(m, c.id)[0]; dire(m, def(c).label, texteStratege(m, c, a));
-    if (a) {
-      const t = a.targets && plusLoin(a.targets, p), txt = { shot: 'Tirer', penalty: 'Penalty', freekick: 'Coup franc', steal: 'Intercepter', foul: 'Faire faute', offside: 'Hors-jeu' }[a.use];
-      q.actions.appendChild(bouton(txt || (estZone(t) ? 'Entrer dans la zone' : 'Au plus loin'), '', () => jouer(m, t ? { type: 'play', card: c.id, target: { row: t.row, lane: t.lane } } : { type: 'play', card: c.id }), { a: 'play' }));
-    }
-    const j = bouton(a ? 'Jeter' : 'Jeter : 2 pas de plus', 'blanc', () => jouer(m, { type: 'discard', card: c.id }), { a: 'discard' });
-    if (a) { j.className = 'm-jeter'; q.jeter.appendChild(j); } else q.actions.appendChild(j);
-  }
-  function aidesStratege(m) {
-    const L = m.L, b = m.g.state.ball;
-    if (L.fini) aide(m, 's.jeter', 'Jeter une carte n\'est jamais perdu : tu gagnes 2 pas pour replacer tes joueurs.');
-    else if (L.attacking && G.isZone(b, L.player)) aide(m, 's.zone', 'Devant le but ! Tir : choisis un côté que le gardien ne couvre pas. Faute : penalty, aux dés.');
-    else if (L.attacking) aide(m, 's.attaque', 'Le porteur n\'avance qu\'avec une carte. Un adversaire bloque sa case : contourne-le, passe à un coéquipier, ou dribble avec un 3 ou un 4.');
-    else aide(m, 's.defense', 'Tes joueurs bloquent leur case. Mets-toi sur le chemin de la balle, ou approche-toi pour jouer Interception ou Faute.');
-  }
-  // une carte à garder parmi trois
-  function choixPioche(m, L) {
-    dire(m, 'Garde une carte', 'Les autres repassent sous ton paquet.');
-    const e = m.volet = $('div', 'm-volet m-pioche'), z = $('div', 'm-trois'); e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Garde une carte');
-    L.cards.forEach(c => {
-      const b = $('button', 'm-prendre'); b.type = 'button'; b.dataset.a = 'keep'; b.setAttribute('aria-label', 'Garder ' + def(c).label);
-      const i = $('img'); i.src = S.cardImg(c.type); i.alt = ''; b.append(i, $('span', '', def(c).label)); b.onclick = () => { son('carte'); jouer(m, { type: 'keep', card: c.id }); }; z.appendChild(b);
-    });
-    e.appendChild(z); m.r.appendChild(e); son('pioche');
-    FX.anim(z, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, fill: 'none' });
-    aide(m, 's.pioche', 'Vous avez le même paquet. À chaque tour, tu vois 3 cartes et tu en gardes une.');
-    if (clavier) z.firstChild.focus({ preventScroll: true });
-  }
-  // duel : un côté pour le tireur, un ou deux pour le gardien
-  function duel(m, L) {
-    const vise = L.phase === 'aim', p = L.player, att = L.duel.attacker, e = m.volet = $('div', 'm-parade m-volet m-duel'), st = m.g.state;
-    dire(m, '', '');
-    e.appendChild($('h2', '', vise ? 'Où tires-tu ?' : 'Où plonges-tu ?')); const sous = $('p', 'm-sous'), cage = $('div', 'm-cage'), modes = $('div', 'm-modes');
-    const jeu = l => { // l : actions proposées
-      cage.textContent = ''; const deux = !vise && l[0].sides.length === 2;
-      sous.textContent = vise ? (L.duel.loin ? 'Le gardien couvrira 2 côtés sur 3.' : 'Le gardien couvrira 1 côté, ou 2 s\'il a une carte Arrêt ou Corner.')
-        : (deux ? 'Choisis les 2 côtés que tu couvres.' : 'Choisis le côté que tu couvres.') + ' Vu depuis le tireur.';
-      l.slice().sort((a, b) => (deux ? b.open - a.open : (vise ? a.side - b.side : a.sides[0] - b.sides[0]))).forEach(a => {
-        const c = vise ? [a.side] : a.sides, b = $('button', 'm-coin' + (deux ? ' deux' : '')); b.type = 'button'; b.dataset.a = L.phase;
-        const g = $('span', 'm-tiers'); [-1, 0, 1].forEach(k => g.appendChild($('i', c.indexOf(k) >= 0 ? (vise ? 'tir' : 'gant') : '')));
-        b.append(g, $('b', '', c.map(k => COTE[k + 1]).join(' + '))); b.onclick = () => { son('tap'); jouer(m, a); }; cage.appendChild(b);
-      });
-      if (clavier) cage.firstChild.focus({ preventScroll: true });
-    };
-    const nus = vise ? L.actions : L.actions.filter(a => a.card == null), cartes = {};
-    if (!vise) L.actions.forEach(a => { if (a.card != null) (cartes[a.card] = cartes[a.card] || []).push(a); });
-    const ids = Object.keys(cartes);
-    if (ids.length) {
-      const choix = [['Sans carte', nus, '']].concat(ids.map(i => { const t = m.g.cardById(p, +i).type; return ['Carte ' + (t === 'arret' ? 'Arrêt' : 'Corner'), cartes[i], t === 'arret' ? '' : ' Si tu l\'arrêtes, ' + m.noms[att] + ' garde la balle au corner.']; }));
-      const mettre = k => { [].forEach.call(modes.children, (b, i) => b.setAttribute('aria-pressed', i === k)); jeu(choix[k][1]); sous.textContent += choix[k][2]; };
-      choix.forEach((c, k) => { const b = $('button', 'm-mode', c[0]); b.type = 'button'; b.onclick = () => { son('tap'); mettre(k); }; modes.appendChild(b); });
-      e.append(sous, modes, cage); mettre(1);
-    } else { e.append(sous, cage); jeu(nus); }
-    const h = st.cotes[att].slice(-6);
-    if (h.length) { const l = $('p', 'm-habitudes', (vise ? 'Tes derniers tirs : ' : 'Ses derniers tirs : ')); h.forEach(k => l.appendChild($('b', '', COTE[k + 1].charAt(0)))); e.appendChild(l); }
-    m.r.appendChild(e); FX.vibrer([20, 40, 20]);
-    FX.anim(cage, [{ transform: 'translateY(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: FX.punch, fill: 'none' });
   }
 
   /* ---------- tableau d'affichage ---------- */
@@ -465,7 +357,7 @@
     const fait = m.total ? Math.round((m.total - m.sabot) / m.total * 45) : 0;
     q.min.textContent = m.extra ? (base + 45) + '+' + m.extra + '\'' : (base + fait) + '\'';
     q.nb.textContent = m.sabot; q.sabot.classList.toggle('vide', !m.sabot);
-    q.sabot.setAttribute('aria-label', m.strat ? 'Tours restants : ' + m.sabot : 'Sabot : ' + m.sabot + ' carte' + s(m.sabot));
+    q.sabot.setAttribute('aria-label', 'Sabot : ' + m.sabot + ' carte' + s(m.sabot));
   }
   function possession(m, p) {
     m.poss = p; m.q.tableau.dataset.balle = p; scene('setPossession', p);
@@ -533,8 +425,8 @@
   async function porte(m) { while (m.pause) await m.pause; vivant(m); }
 
   /* ---------- un événement ---------- */
-  const PLAY = { move: (c, ev) => (ev && ev.how === 'pass' ? 'Passe !' : 'Avance de ' + def(c).value), shot: () => 'Tir !', penalty: () => 'Penalty !', freekick: () => 'Coup franc !', steal: () => 'Interception !', foul: () => 'Faute !', offside: () => 'Hors-jeu !', save: () => 'Arrêt !', deflect: () => 'Corner !' };
-  const DIT = { move: (d, ev) => ev && ev.how === 'pass' ? 'fait une passe' : (d.kind === 'inter' ? 'joue ' + d.label + ' et ' : '') + 'avance de ' + d.value, shot: () => 'tire au but !', penalty: () => 'obtient un penalty !', freekick: () => 'obtient un coup franc !', steal: d => 'joue ' + d.label, foul: () => 'fait faute', offside: () => 'réclame le hors-jeu', save: () => 'joue Arrêt', deflect: () => 'joue Corner' };
+  const PLAY = { move: c => 'Avance de ' + def(c).value, shot: () => 'Tir !', penalty: () => 'Penalty !', freekick: () => 'Coup franc !', steal: () => 'Interception !', foul: () => 'Faute !', offside: () => 'Hors-jeu !', save: () => 'Arrêt !', deflect: () => 'Corner !' };
+  const DIT = { move: d => (d.kind === 'inter' ? 'joue ' + d.label + ' et ' : '') + 'avance de ' + d.value, shot: () => 'tire au but !', penalty: () => 'obtient un penalty !', freekick: () => 'obtient un coup franc !', steal: d => 'joue ' + d.label, foul: () => 'fait faute', offside: () => 'réclame le hors-jeu', save: () => 'joue Arrêt', deflect: () => 'joue Corner' };
   const bande = (m, t, o) => FX.bandeau(t, Object.assign({ y: S.Scene ? tiers(m) : milieu(m), max: (innerHeight - m.haut - m.bas) * .27 }, o));
 
   const CINE = { shot: 1, goal: 1, saved: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1, steal: 1, turn: 0, draw: 0, play: 0, move: 0, kickoff: 0, halfStart: 0, cornerPlaced: 0 };
@@ -561,8 +453,7 @@
         if (m.extra) { m.extra++; chrono(m); }
         let j = i + 1; while (evs[j] && evs[j].type !== 'turn' && evs[j].type !== 'blocked') j++;
         const bloque = evs[j] && evs[j].type === 'blocked'; // il passera tout seul : inutile de lui donner le téléphone
-        if (ev.left != null) { m.sabot = ev.left; chrono(m); }
-        m.sansPioche = !m.strat && !m.extra && !(evs[i + 1] && evs[i + 1].type === 'draw');
+        m.sansPioche = !m.extra && !(evs[i + 1] && evs[i + 1].type === 'draw');
         if (!m.cpu && !bloque) {
           const change = m.vue !== p;
           await passage(m, p, m.dernier); await camera(m, p);
@@ -587,16 +478,6 @@
         break;
       }
 
-      case 'step':
-        son('passe'); annoncer(m, nom + ' déplace un joueur'); scene('setPawns', ev.photo); await FX.wait(p === m.vue ? 200 : 420);
-        break;
-
-      case 'duel': { // le résultat se découvre avec le tir ; la phrase servira après
-        const t = ['à gauche', 'au centre', 'à droite'][ev.side + 1], k = ev.sides.map(x => ['gauche', 'centre', 'droite'][x + 1]).join(' et ');
-        m.duel = 'Tir ' + t + ', gardien ' + k + '.';
-        break;
-      }
-
       case 'extraTime':
         m.extra = 1; chrono(m);
         if (m.enTir) m.tempsApres = true; else await temps(m); // jamais pendant le suspense d'un tir
@@ -618,17 +499,17 @@
         break;
 
       case 'play': {
-        annoncer(m, nom + ' ' + DIT[ev.use](def(ev.card), ev));
+        annoncer(m, nom + ' ' + DIT[ev.use](def(ev.card)));
         if (p !== m.vue) {
           enlever(m, p, ev.card.id); adversaire(m); son('carte');
-          await FX.montrer({ type: ev.card.type, de: rect(q.adv.lastChild || q.adv), centre: centreCarte(m), vers: rect(q.defausse), texte: PLAY[ev.use](ev.card, ev), tenir: ev.use === 'move' ? 480 : 640, pose: () => { if (!m.fini) { jeterSur(m, ev.card.type); son('pose'); } } });
+          await FX.montrer({ type: ev.card.type, de: rect(q.adv.lastChild || q.adv), centre: centreCarte(m), vers: rect(q.defausse), texte: PLAY[ev.use](ev.card), tenir: ev.use === 'move' ? 480 : 640, pose: () => { if (!m.fini) { jeterSur(m, ev.card.type); son('pose'); } } });
         } else { await sortir(m, p, ev.card, 300); son('pose'); FX.vibrer(12); }
         break;
       }
 
       case 'move':
         sonEv(ev.cross ? 'transversale' : 'passe'); exciter(G.isZone(ev.to, p) ? .6 : .35);
-        m.dernier = nom + (ev.how === 'steal' ? ' a intercepté la balle.' : ev.how === 'pass' ? ' a fait une passe.' : ev.cross ? ' a renversé le jeu.' : ' a fait avancer la balle.');
+        m.dernier = nom + (ev.how === 'steal' ? ' a intercepté la balle.' : ev.cross ? ' a renversé le jeu.' : ' a fait avancer la balle.');
         await jouerScene(ev);
         break;
 
@@ -663,7 +544,7 @@
 
       case 'goal': {
         FX.elan(1); vitesse(m);
-        m.dernier = nom + ' a marqué !' + (m.duel ? ' ' + m.duel : '');
+        m.dernier = nom + ' a marqué !';
         const sc = jouerScene(ev); sonEv('but');
         const fete = async () => {
           await quand('but', sc, 250); exciter(1); vivant(m); parle('but', .55); // la balle est au fond : le score claque
@@ -685,7 +566,7 @@
         FX.elan(1); vitesse(m);
         sonEv('arret');
         if (ev.how === 'deflect') { m.dernier = nom + ' a détourné le tir.'; await jouerScene(ev); annoncer(m, nom + ' détourne le tir'); break; }
-        m.dernier = nom + ' a arrêté le tir.' + (m.duel ? ' ' + m.duel : '');
+        m.dernier = nom + ' a arrêté le tir.';
         const sc = jouerScene(ev);
         await Promise.all([sc, quand('arret', sc, 200).then(() => { annoncer(m, 'Arrêt de ' + nom); parle('arret', .3); FX.vibrer([30, 30, 60]); return bande(m, 'Arrêt !', { ton: 'arret', sous: nom + ' récupère la balle', duree: 1100 }); })]);
         possession(m, p);
@@ -706,12 +587,11 @@
         if (ev.type === 'red') { m.rouge[p] = true; } else m.jaune[p] = ev.count;
         cartons(m, p); annoncer(m, 'Carton ' + (ev.type === 'red' ? 'rouge' : 'jaune') + ' pour ' + nom);
         const sc = jouerScene(ev);
-        await Promise.all([sc, quand('carton', sc, 0).then(() => parle(ev.type === 'red' ? 'rouge' : 'jaune', .25)), quand('carton', sc, 0).then(() => bande(m, nom, { ton: ev.type === 'red' ? 'rouge' : 'horsjeu', icone: ev.type === 'red' ? 'rouge' : 'jaune', sous: ev.type === 'red' ? m.strat ? 'Un joueur de moins jusqu\'à la fin' : 'Carton rouge : une carte de moins en main' : ev.count > 1 ? 'Deuxième carton jaune' : 'Carton jaune', duree: ev.type === 'red' ? 1300 : 800 }))]);
+        await Promise.all([sc, quand('carton', sc, 0).then(() => parle(ev.type === 'red' ? 'rouge' : 'jaune', .25)), quand('carton', sc, 0).then(() => bande(m, nom, { ton: ev.type === 'red' ? 'rouge' : 'horsjeu', icone: ev.type === 'red' ? 'rouge' : 'jaune', sous: ev.type === 'red' ? 'Carton rouge : une carte de moins en main' : ev.count > 1 ? 'Deuxième carton jaune' : 'Carton jaune', duree: ev.type === 'red' ? 1300 : 800 }))]);
         break;
       }
 
       case 'diceReady':
-        m.duel = '';
         possession(m, ev.attacker);
         sonEv('sifflet');
         if (ev.kind !== 'shootout') parle(ev.kind === 'penalty' ? 'penalty' : 'coupfranc', .6);
@@ -824,8 +704,7 @@
   async function derouler(m, evs) {
     m.occupe = true; m.r.dataset.etat = 'anime';
     for (let i = 0; i < evs.length; i++) {
-      const ph = evs[i].photo;
-      try { await porte(m); if (ph) scene('setPawns', ph, true); await evenement(m, evs[i], i, evs); if (ph) scene('setPawns', ph); vivant(m); }
+      try { await porte(m); await evenement(m, evs[i], i, evs); vivant(m); }
       catch (e) { if (e === STOP) return; console.error('SHUKIK, événement ' + evs[i].type, e); }
       if (m !== cur || m.fini) return;
     }
@@ -849,21 +728,19 @@
     if (L.phase === 'halftime') {
       const v = await ecran(m, 'm-mitemps', f => {
         f.appendChild($('h2', '', 'Mi-temps')); grandScore(m, f);
-        f.appendChild($('p', 'm-sous', (m.strat ? 'Chacun reprend son paquet complet. ' : 'Toutes les cartes sont remélangées. ') + m.noms[1 - st.starter] + ' engage la 2e mi-temps.'));
+        f.appendChild($('p', 'm-sous', 'Toutes les cartes sont remélangées. ' + m.noms[1 - st.starter] + ' engage la 2e mi-temps.'));
       }, [{ t: '2e mi-temps', v: 'ok' }]);
       vivant(m); if (!m.cpu) { m.vue = null; rendreMain(m); }
       return v && derouler(m, m.g.act({ type: 'continue' }));
     }
     if (m.cpu && p === 1) return ordi(m, L);
-    if (!m.cpu && L.phase !== 'dice' && m.vue !== p) { await passage(m, p, L.phase === 'dive' ? m.noms[1 - p] + ' a choisi son côté. À toi de garder le but.' : m.dernier, L.phase === 'dive' || L.phase === 'aim'); rendreMain(m); }
-    if (!m.cpu && L.phase !== 'save' && L.phase !== 'dive' && L.phase !== 'aim' && st.half < 3) await camera(m, p);
+    if (!m.cpu && L.phase !== 'dice' && m.vue !== p) { await passage(m, p, m.dernier); rendreMain(m); }
+    if (!m.cpu && L.phase !== 'save' && st.half < 3) await camera(m, p);
     vivant(m);
 
     m.attente = true; m.phase = L.phase; m.r.dataset.etat = 'attente'; m.r.dataset.phase = L.phase;
     viderPanneau(m); placer(m);
-    if (m.strat && L.phase === 'pick') choixPioche(m, L);
-    else if (m.strat && (L.phase === 'aim' || L.phase === 'dive')) duel(m, L);
-    else if (L.phase === 'turn') { panneau(m); aides(m); if (m.strat) montrerPions(m); }
+    if (L.phase === 'turn') { panneau(m); aides(m); }
     else if (L.phase === 'save') parade(m, L);
     else if (L.phase === 'corner') {
       const k = L.actions.map(a => ({ row: G.goalRow(p), lane: a.lane }));
@@ -893,13 +770,11 @@
   }
 
   async function ordi(m, L) {
-    let a; try { a = m.strat ? S.aiStratege(m.g) : S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; }
+    let a; try { a = S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; }
     attendre(m); placer(m);
     if (L.phase === 'dice') { dire(m, m.noms[1] + ' lance les dés', L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.'); if (L.dice.kind === 'shootout') tableauTirs(m, 1); if (L.dice.kind === 'penalty') aide(m, 'penalty2', m.noms[1] + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
     if (L.phase === 'save') dire(m, m.noms[1] + ' plonge...', '');
-    if (L.phase === 'aim') dire(m, m.noms[1] + ' s\'apprête à tirer', 'Il choisit son côté.');
-    if (L.phase === 'dive') dire(m, m.noms[1] + ' se prépare', 'Son gardien choisit où plonger.');
-    await FX.wait(a.type === 'keep' ? 160 : a.type === 'step' || a.type === 'end' ? 280 : a.type === 'discard' || a.type === 'pass' ? 260 + Math.random() * 160 : 500 + Math.random() * 400);
+    await FX.wait(a.type === 'discard' || a.type === 'pass' ? 260 + Math.random() * 160 : 500 + Math.random() * 400);
     await porte(m);
     return derouler(m, m.g.act(a));
   }
@@ -929,7 +804,6 @@
     try { evs = m.g.act(action); } catch (e) { console.error('SHUKIK, action refusée', e); son('erreur'); return; }
     if (el) m.lache = boite(el);
     m.attente = false; m.L = null; m.q.aide.hidden = true; if (m.phase === 'save') { if (m.parade) m.parade.remove(); m.parade = null; scene('setInsets', { top: m.haut, bottom: m.bas }); }
-    if (m.volet) { m.volet.remove(); m.volet = null; }
     scene('clearTargets'); viderPanneau(m); dire(m, '', ''); if (el) placer(m);
     derouler(m, evs);
   }
@@ -955,7 +829,7 @@
     const z = $('div', 'm-choix');
     const vit = () => 'Vitesse x' + (m.rapide ? 2 : 1);
     z.append(bouton('Reprendre', '', reprendre, { choix: 'reprendre' }));
-    z.append(bouton('Règles', 'blanc', () => { try { S.Rules && S.Rules.open(m.strat ? 'stratege' : undefined); } catch (x) { console.warn(x); } }, { choix: 'regles' }));
+    z.append(bouton('Règles', 'blanc', () => { try { S.Rules && S.Rules.open(); } catch (x) { console.warn(x); } }, { choix: 'regles' }));
     const duo = $('div', 'm-duo');
     duo.append(bouton(vit(), 'noir', b => { m.rapide = !m.rapide; ecrire('vitesse', m.rapide ? '2' : '1'); b.firstChild.textContent = vit(); vitesse(m); }, { choix: 'vitesse' }));
     duo.classList.add('seul');
@@ -973,7 +847,7 @@
   }
 
   function fermer(m) {
-    m.fini = true; m.attente = false; scene('setPawns', null); FX.vider(); FX.geler(false); FX.elan(1); scene('clearTargets');
+    m.fini = true; m.attente = false; FX.vider(); FX.geler(false); FX.elan(1); scene('clearTargets');
     const h = document.getElementById('hud'); if (h) h.textContent = '';
     if (cur === m) { cur = null; S.Match.game = null; }
   }
@@ -990,13 +864,13 @@
     opt = opt || {}; opt.players = opt.players || [{ name: 'Joueur 1' }, { name: opt.mode === 'duo' ? 'Joueur 2' : 'Ordinateur' }];
     const noms = opt.players.map((j, i) => String(j.name || 'Joueur ' + (i + 1)).trim().slice(0, 14) || 'Joueur ' + (i + 1));
     const m = cur = {
-      opt: opt, noms: noms, cpu: opt.mode !== 'duo', strat: opt.format === 'stratege', g: (opt.format === 'stratege' ? S.createStratege : S.createGame)({ names: noms, format: opt.format, seed: opt.seed, starter: opt.starter }),
+      opt: opt, noms: noms, cpu: opt.mode !== 'duo', g: S.createGame({ names: noms, format: opt.format, seed: opt.seed, starter: opt.starter }),
       vue: null, camera: null, mains: [[], []], cartes: new Map(), neuf: null, sel: null, L: null, attente: false, occupe: false, pause: null, ecran: null,
       sabot: 0, total: 0, half: 1, extra: 0, poss: 0, score: [0, 0], jaune: [0, 0], rouge: [false, false], tirs: [[], []], dernier: '', rapide: lire('vitesse', '1') === '2', fini: false
     };
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });
-    construire(m); vitesse(m); scene('setPawns', null); if (m.strat) m.r.classList.add('strat');
+    construire(m); vitesse(m);
     scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesurer(m));

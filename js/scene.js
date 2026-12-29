@@ -768,36 +768,7 @@
     /* ============ 8. VIE DU PLATEAU ============ */
     let mode = 'off', bcell = { row: 0, lane: 0 }, poss = 0, cxCur = null, queue = [], speed = 1, hold = null, shot = null, blobs = false, celeb = null;
     const other = p => 1 - p;
-    /* ---- mode Stratège : les joueurs tiennent les cases du moteur ---- */
-    let pions = null; const socles = [];
-    function poserSocles() {
-      if (!socles.length) for (let i = 0; i < 6; i++) {
-        const g = new T.Group(), rond = (r, c, y, o) => { const m = new T.Mesh(new T.CircleGeometry(r, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.position.y = y; m.renderOrder = 2; g.add(m); };
-        rond(1.72, C.noir, .012, .85); rond(1.5, i < 3 ? '#ffffff' : '#1f6bff', .014, .92); g.visible = false; g.neuf = true; scene.add(g); socles.push(g);
-      }
-      socles.forEach((g, i) => { const c = pions && pions.pions[i < 3 ? 0 : 1][i % 3]; g.actif = !!c; if (c) { const q = cellPos(c); if (g.neuf) g.position.set(q.x, 0, q.z); g.neuf = false; g.but = q; } else g.neuf = true; });
-    }
-    function majSocles(dt) { const on = view === 'board', k = 1 - Math.exp(-dt * 9); socles.forEach(g => { g.visible = on && g.actif; if (g.but) { g.position.x += (g.but.x - g.position.x) * k; g.position.z += (g.but.z - g.position.z) * k; } }); }
-    function formationStratege() {
-      const b = cellPos(bcell);
-      [0, 1].forEach(q => {
-        const t = teams[q], l = pions.pions[q], h = q === poss && q === pions.poss ? pions.porteur : -1, reste = t.slice(), ordre = [];
-        const prendre = c => { let k = 0, d = 1e9; reste.forEach((x, i) => { const e = Math.hypot(x.x - c.x, x.z - c.z) + (x.hors ? 500 : 0); if (e < d) { d = e; k = i; } }); return reste.splice(k, 1)[0]; };
-        if (h >= 0) { const c = prendre(b), dir = q === 0 ? -1 : 1; c.home.x = b.x - (b.x > 1 ? -1 : 1) * 1.55; c.home.z = b.z - dir * .7; c.hors = false; ordre.push(c); }
-        l.forEach((x, i) => { if (i === h) return; const p = cellPos(x), c = prendre(p); c.home.x = p.x; c.home.z = p.z; c.hors = false; ordre.push(c); });
-        reste.forEach(c => { c.hors = true; if (view === 'board') c.vis = false; });
-        ordre.concat(reste).forEach((c, i) => { t[i] = c; if (!c.hors && view === 'board') c.vis = true; });
-      });
-      keepers.forEach((k, p) => { k.home.x = ballInZone(p) ? 3.1 : clamp(b.x * .18, -2.6, 2.6); k.home.z = (p === 0 ? 1 : -1) * (L / 2 - .75); });
-    }
-    function setPawns(o, muet) { // muet : on retient les places, l'animation en cours s'en sert
-      pions = o || null; poserSocles(); if (!o) { players.forEach(c => { c.hors = false; }); return; }
-      if (muet) return; bcell = { row: o.balle.row, lane: o.balle.lane };
-      if (view === 'board') { ballToCell(.35); setPoss(o.poss); }
-    }
-    const engagement = () => (pions ? { row: pions.balle.row, lane: pions.balle.lane } : { row: 0, lane: 0 });
     function formation() {
-      if (pions) return formationStratege();
       const b = cellPos(bcell), a = teams[poss], d = teams[1 - poss], dir = poss === 0 ? -1 : 1, sx = b.x > 1 ? -1 : 1, X = W / 2 - 1.1, Z = L / 2 - .9;
       const set = (c, x, z) => { c.home.x = clamp(x, -X, X); c.home.z = clamp(z, -Z, Z); };
       set(a[0], b.x - 2.1 * sx, b.z - dir * .55); // à côté de la balle, jamais devant
@@ -924,10 +895,10 @@
     function camBehind(s, dur) { // derrière le tireur, au ras du sol (cadrage de la carte Tir)
       const b = s.bz; s.F.cam(t => ({ p: [-1.15 + t * .10, .62, b + 4.6 - Math.min(t, 1) * .75], t: [.35, 1.55, b - 6], hf: 42, vf: 44, roll: -5 }), dur);
     }
-    const shotSide = ev => (ev && ev.tir && ev.tir.side) || (Math.random() < .5 ? -1 : 1); // en duel, le côté choisi par le tireur
+    const shotSide = () => (Math.random() < .5 ? -1 : 1);
 
     async function doShot(cx, ev) {
-      const s = stageShot(ev.player, 'shot'); s.side = shotSide(ev); shot = s; exciteTo = .55; camBehind(s, .22);
+      const s = stageShot(ev.player, 'shot'); s.side = shotSide(); shot = s; exciteTo = .55; camBehind(s, .22);
       await kick(cx, s, .36);
       // la balle part puis se suspend au ralenti
       const F = s.F, bz = s.bz, sd = s.side; trail.on = true; trail.w = 1.2; ball.spin.set(-9, 5, 0).multiplyScalar(1);
@@ -944,23 +915,23 @@
     }
     function endSuspense(s) { if (s.fx) s.fx.off = true; hold = null; }
 
-    async function ensureShot(cx, p, kind, ev) { // tir déjà suspendu, ou séquence complète (penalty, coup franc, tirs au but)
+    async function ensureShot(cx, p, kind) { // tir déjà suspendu, ou séquence complète (penalty, coup franc, tirs au but)
       if (shot && shot.p === p && shot.path) { endSuspense(shot); return shot; }
       let s = shot && shot.p === p && shot.ready ? shot : null;
       if (!s) { s = stageShot(p, SPOT[kind] ? kind : 'shot'); }
-      hideDice(); s.side = shotSide(ev); shot = s; exciteTo = .5; camBehind(s, .22); s.st.loop = null;
+      hideDice(); s.side = shotSide(); shot = s; exciteTo = .5; camBehind(s, .22); s.st.loop = null;
       await kick(cx, s, .42); trail.on = true; trail.w = 1.1; ball.spin.set(-24, 8, 0); return s;
     }
     const arcTo = (s, a, b, h) => q => { const r = a.clone().lerp(b, q); r.y += Math.sin(q * Math.PI) * h; return r; };
 
     let lastV = -1, buts = 0; // le premier but de la partie a toujours droit au saut
     async function doGoal(cx, ev) {
-      const p = ev.player, s = await ensureShot(cx, p, ev.how, ev), F = s.F, gk = s.gk, sd = s.side; let v = Math.floor(Math.random() * 3); if (v === lastV) v = (v + 1) % 3; const saut = ev.how !== 'shootout' && (buts++ === 0 || Math.random() < .5); if (api3._variant != null) v = api3._variant % 3; if (ev.tir) v = ev.tir.side === 0 ? 2 : v % 2; lastV = v;
+      const p = ev.player, s = await ensureShot(cx, p, ev.how), F = s.F, gk = s.gk, sd = s.side; let v = Math.floor(Math.random() * 3); if (v === lastV) v = (v + 1) % 3; const saut = ev.how !== 'shootout' && (buts++ === 0 || Math.random() < .5); if (api3._variant != null) v = api3._variant % 3; lastV = v;
       const end = [[sd * (GW / 2 - .55), GH - .5, -1.25], [sd * (GW / 2 - .45), .34, -1.9], [sd * .35, 1.75, -1.85]][v], a = ball.pos.clone(), b = F.v(end[0], end[1], end[2]), wall = s.kind === 'freekick' ? 1.6 : [.55, .05, .12][v], path = arcTo(s, a, b, wall);
       ball.spin.set(-30, 12 * sd, 0); gk.loop = null; const gx0 = F.lx({ x: gk.x });
-      const gd = ev.tir ? (ev.tir.sides.indexOf(-ev.tir.side || 1) >= 0 ? -ev.tir.side || 1 : ev.tir.side === 0 ? -1 : 0) : v === 2 ? 0 : sd; // plongeon trop court, ou gardien soufflé
+      const gd = v === 2 ? 0 : sd; // plongeon trop court, ou gardien soufflé
       const keeper = k => {
-        if (v === 2 && !ev.tir) { gk.air = k > .55; setPose(gk, clip([[0, POSE.ready], [.45, POSE.arc], [1, POSE.blown]], k)); gk.pose[1] = -clamp((k - .5) * 2, 0, 1) * 42; F.put(gk, lerp(gx0, .2, k), .5 - outC(clamp((k - .5) * 2, 0, 1)) * 1.7, 0); gk.y = Math.sin(clamp((k - .5) * 2, 0, 1) * Math.PI) * .7; return; }
+        if (v === 2) { gk.air = k > .55; setPose(gk, clip([[0, POSE.ready], [.45, POSE.arc], [1, POSE.blown]], k)); gk.pose[1] = -clamp((k - .5) * 2, 0, 1) * 42; F.put(gk, lerp(gx0, .2, k), .5 - outC(clamp((k - .5) * 2, 0, 1)) * 1.7, 0); gk.y = Math.sin(clamp((k - .5) * 2, 0, 1) * Math.PI) * .7; return; }
         const e = outC(k); gk.air = k > .12; setPose(gk, clip([[0, POSE.ready], [.18, POSE.crouch], [.5, POSE.dive], [1, POSE.dive]], k)); gk.pose[3] = -gd * smooth(clamp(k * 2, 0, 1)) * (v ? 86 : 64); F.put(gk, gx0 + gd * 1.75 * e, .45, 0); gk.y = v ? -.95 * smooth(k) : Math.sin(k * Math.PI * .75) * .75 - .1;
       };
       const fast = .17 * DUR;
@@ -1010,11 +981,11 @@
     }
 
     async function doSaved(cx, ev) {
-      const gkTeam = ev.player, p = 1 - gkTeam, kind = ev.how === 'card' || ev.how === 'deflect' ? 'shot' : ev.how, s = await ensureShot(cx, p, kind, ev), mil = ev.tir && ev.tir.side === 0, pen = mil ? .12 : 1;
+      const gkTeam = ev.player, p = 1 - gkTeam, kind = ev.how === 'card' || ev.how === 'deflect' ? 'shot' : ev.how, s = await ensureShot(cx, p, kind);
       if (ev.how === 'deflect') return tipOver(cx, s);
-      const F = s.F, gk = s.gk, sd = s.side, a = ball.pos.clone(), box = mil || (api3._variant != null ? api3._variant === 1 : Math.random() < .34), high = Math.random() < .5; gk.loop = null; cue('plongeon');
-      const gx0 = F.lx({ x: gk.x }), far = mil ? .15 : 1.55, H = high ? .62 : .1; let gk1 = 0; const hp = v3();
-      const pose = k => { gk1 = k; gk.air = k > .14; const f = box ? POSE.punch : POSE.dive; setPose(gk, clip([[0, POSE.ready], [.2, POSE.crouch], [.62, f], [1, f]], k)); if (box && sd > 0) { const q = gk.pose; for (let i = 0; i < 3; i++) { const t = q[9 + i]; q[9 + i] = q[12 + i]; q[12 + i] = t; } } gk.pose[3] = -sd * smooth(clamp(k * 1.7, 0, 1)) * (box ? 48 : 72) * pen; F.put(gk, gx0 + sd * far * outC(k), .5 + k * .5, -sd * .12 * k); gk.y = Math.sin(clamp(k, 0, 1) * Math.PI * .62) * H; };
+      const F = s.F, gk = s.gk, sd = s.side, a = ball.pos.clone(), box = api3._variant != null ? api3._variant === 1 : Math.random() < .34, high = Math.random() < .5; gk.loop = null; cue('plongeon');
+      const gx0 = F.lx({ x: gk.x }), far = 1.55, H = high ? .62 : .1; let gk1 = 0; const hp = v3();
+      const pose = k => { gk1 = k; gk.air = k > .14; const f = box ? POSE.punch : POSE.dive; setPose(gk, clip([[0, POSE.ready], [.2, POSE.crouch], [.62, f], [1, f]], k)); if (box && sd > 0) { const q = gk.pose; for (let i = 0; i < 3; i++) { const t = q[9 + i]; q[9 + i] = q[12 + i]; q[12 + i] = t; } } gk.pose[3] = -sd * smooth(clamp(k * 1.7, 0, 1)) * (box ? 48 : 72); F.put(gk, gx0 + sd * far * outC(k), .5 + k * .5, -sd * .12 * k); gk.y = Math.sin(clamp(k, 0, 1) * Math.PI * .62) * H; };
       const look = { x: 0, y: 1.5 }; F.cam(t => { look.x = lerp(look.x, F.lx({ x: gk.x }) + sd * 1.15, .22); look.y = lerp(look.y, clamp(1.45 + gk.y * .75, .75, 2), .14); return { p: [look.x - sd * (1.9 - Math.min(t, 1.4) * .3), .55, 4.7 - Math.min(t, 1.2) * .35], t: [look.x, look.y, .4], hf: 42, vf: 42, roll: sd * 7 }; }, .10);
       streak(.42, sd > 0 ? .12 : Math.PI - .12, { n: 30 });
       await cx.T(.34 * DUR, (e, k) => { pose(k); applyChar(gk); hands(gk, hp); if (box) { gk.b[sd > 0 ? 'haL' : 'haR'].getWorldPosition(hp); } hp.y -= .02; ball.pos.lerpVectors(a, hp, k * k); });
@@ -1022,10 +993,10 @@
       if (box) { const b0 = ball.pos.clone(); ball.spin.set(20, 10, 0); cx.T(.95 * DUR, (e, k) => { ball.pos.lerpVectors(b0, F.v(sd * 1.1, 0, 5.6), k); ball.pos.y = Math.max(BR, b0.y + Math.sin(k * Math.PI) * 1.9 - k * (b0.y - BR)); }); }
       else ball.follow = out => { hands(gk, out); out.add(_a.set(0, -.02, 0)); };
       await cx.wait(.16 * DUR);
-      await cx.T(.40 * DUR, (e, k) => { gk.pose[3] = -sd * lerp(box ? 48 : 72, 84, k) * pen; gk.y = lerp(H * .92, mil ? 0 : -.98, e); F.put(gk, gx0 + sd * (far + .55 * k), 1.0, -sd * .12); }, inC);
+      await cx.T(.40 * DUR, (e, k) => { gk.pose[3] = -sd * lerp(box ? 48 : 72, 84, k); gk.y = lerp(H * .92, -.98, e); F.put(gk, gx0 + sd * (far + .55 * k), 1.0, -sd * .12); }, inC);
       bump(.16); burst(_c.set(gk.x, .1, gk.z).clone(), F.dir(0, 1, 0), 12, ['#58b532', '#2c7416', C.noir], 4);
       const p0 = Array.from(gk.pose);
-      await cx.T(.46 * DUR, (e, k) => { setPose(gk, mix(p0, POSE.hold, e)); gk.pose[3] = lerp(p0[3], 0, e); gk.y = lerp(mil ? 0 : -.98, 0, e); if (k > .5) { gk.air = false; gk.y = 0; } }, smooth);
+      await cx.T(.46 * DUR, (e, k) => { setPose(gk, mix(p0, POSE.hold, e)); gk.pose[3] = lerp(p0[3], 0, e); gk.y = lerp(-.98, 0, e); if (k > .5) { gk.air = false; gk.y = 0; } }, smooth);
       gk.loop = loopOf(() => POSE.hold);
       await cx.wait(.12 * DUR);
     }
@@ -1150,7 +1121,7 @@
     /* ---- plateau ---- */
     function setPoss(p) { if (p !== 0 && p !== 1) return; poss = p; ring.material.color.set(p ? '#1f6bff' : '#ffffff'); ring2.material.color.set(p ? '#ffffff' : C.noir); if (view === 'board') { formation(); hurry(.55); } }
     async function doMove(cx, ev) {
-      ensureBoard(); const p = ev.player, A0 = cellPos(ev.from), B = cellPos(ev.to), steal = ev.how === 'steal' || ev.how === 'carry', dist = A0.distanceTo(B); ball.follow = null; ball.pos.set(A0.x, ball.r, A0.z); poss = p; setPoss(p);
+      ensureBoard(); const p = ev.player, A0 = cellPos(ev.from), B = cellPos(ev.to), steal = ev.how === 'steal', dist = A0.distanceTo(B); ball.follow = null; ball.pos.set(A0.x, ball.r, A0.z); poss = p; setPoss(p);
       const t = teams[p], dirn = Math.atan2(B.x - A0.x, B.z - A0.z), st = t[0];
       if (steal) { // le voleur porte la balle lui-même
         cue('passe'); bcell = { row: ev.to.row, lane: ev.to.lane }; formation(); hurry(.6); st.auto = false; trail.on = true; trail.w = .6; const x0 = st.x, z0 = st.z;
@@ -1170,8 +1141,8 @@
     const flying = async (cx, to, h, d) => { const a = ball.pos.clone(), b = cellPos(to); bcell = { row: to.row, lane: to.lane }; formation(); hurry(d); trail.on = true; ball.spin.set(-10, 0, 0); await cx.T(d, (e, k) => { ball.pos.set(lerp(a.x, b.x, e), ball.r + Math.sin(k * Math.PI) * h, lerp(a.z, b.z, e)); }, smooth); trail.on = false; ball.spin.set(0, 0, 0); };
 
     const H = {
-      halfStart: async (cx, ev) => { bcell = engagement(); setPoss(ev.player); celeb = null; shot = null; if (view !== 'board' || mode === 'match') { ballToCell(); goBoard(RM ? .3 : 1.1); } exciteTo = .5; await cx.wait(.9 * DUR); exciteTo = .12; },
-      kickoff: async (cx, ev) => { bcell = engagement(); setPoss(ev.player); ball.follow = null; ballToCell(); goBoard(.7); await cx.wait(.55 * DUR); },
+      halfStart: async (cx, ev) => { bcell = { row: 0, lane: 0 }; setPoss(ev.player); celeb = null; shot = null; if (view !== 'board' || mode === 'match') { ballToCell(); goBoard(RM ? .3 : 1.1); } exciteTo = .5; await cx.wait(.9 * DUR); exciteTo = .12; },
+      kickoff: async (cx, ev) => { bcell = { row: 0, lane: 0 }; setPoss(ev.player); ball.follow = null; ballToCell(); goBoard(.7); await cx.wait(.55 * DUR); },
       turn: async (cx, ev) => { const p = ev.attacking ? ev.player : 1 - ev.player; if (p !== poss) setPoss(p); },
       move: doMove,
       enterZone: async (cx, ev) => { ensureBoard(); const z = zoneMats[ev.player], c = cellPos({ row: G.goalRow(ev.player), lane: 0 }); cue('zone'); exciteTo = .6; radial(() => c, .5, { inner: .30, a: .7, n: 60 }); await cx.T(.5 * DUR, (e, k) => { const q = 1 + Math.abs(Math.sin(k * Math.PI * 2)) * .9; z.color.setRGB(q, q, q); zoom = Math.sin(k * Math.PI); }); z.color.setRGB(1, 1, 1); zoom = 0; exciteTo = .2; },
@@ -1187,7 +1158,7 @@
       yellow: (cx, ev) => doCard(cx, ev, false), red: (cx, ev) => doCard(cx, ev, true),
       halfEnd: async (cx, ev) => { await doWhistle(cx, 2); },
       shootoutStart: async (cx, ev) => { const F = fr(ev.player), s = stageShot(ev.player, 'shootout'); s.F.put(s.st, .2, s.bz + 3.6, Math.PI); s.st.loop = loopOf(() => POSE.stand); s.ready = true; shot = s; exciteTo = .8; heureux = -1; F.cam(t => ({ p: [7.5 - outC(Math.min(1, t / 1.2)) * 4.5, 5.2 - outC(Math.min(1, t / 1.2)) * 3.6, 17 - Math.min(t, 1.2)], t: [0, 1.7, 0], hf: 46, vf: 40 }), .4); cue('sifflet'); await cx.wait(1.05 * DUR); exciteTo = .3; },
-      shootoutShot: async (cx, ev) => { const r = ev.result; if (r === 'goal') await doGoal(cx, { player: ev.player, how: 'shootout', tir: ev.tir }); else if (r === 'corner') { const s = await ensureShot(cx, ev.player, 'shootout'); await tipOver(cx, s); } else await doSaved(cx, { player: 1 - ev.player, how: 'shootout', tir: ev.tir }); },
+      shootoutShot: async (cx, ev) => { const r = ev.result; if (r === 'goal') await doGoal(cx, { player: ev.player, how: 'shootout' }); else if (r === 'corner') { const s = await ensureShot(cx, ev.player, 'shootout'); await tipOver(cx, s); } else await doSaved(cx, { player: 1 - ev.player, how: 'shootout' }); },
       over: doOver
     };
     // après l'événement : rester en cinéma (hold) ou revenir au plateau
@@ -1216,7 +1187,7 @@
     /* ---- décor du menu : une passe à cinq dans le rond central ---- */
     let rondo = 0, rt = 0; const RON = [];
     function menuStart() {
-      setPawns(null); if (arbitre) arbitre.cacher(); hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; heureux = -1; pelouse.voir(true); focus.set(0, 0, 0); focusR = 11;
+      if (arbitre) arbitre.cacher(); hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; heureux = -1; pelouse.voir(true); focus.set(0, 0, 0); focusR = 11;
       RON.length = 0;[teams[0][0], teams[1][0], teams[0][1], teams[1][1], teams[0][2]].forEach((c, i) => { const a = i / 5 * TAU; actor(c, loopOf(idlePose)); c.air = false; c.y = 0; c.x = Math.sin(a) * 4.6; c.z = Math.cos(a) * 4.6; c.yaw = a + Math.PI; RON.push(c); });
       teams[1][2].vis = keepers[0].vis = keepers[1].vis = false; rondo = 0; rt = 0; setCam(null, 0);
     }
@@ -1252,7 +1223,7 @@
       goals.forEach((n, p) => { updateNet(n, dt); n.mat.opacity = view === 'board' ? ((p === 1) === (Math.cos(az) > 0) ? (ballInZone(0) || ballInZone(1) ? .14 : .45) : .9) : 1; });
       flags.forEach(f => { const a = f.geo.attributes.position, q = f.x; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setXYZ(i, x * .97, q[i * 3 + 1] - x * .10 * (1 - (q[i * 3 + 1] - 1.4)), Math.sin(clock * 5 - x * 5 + f.ph) * .13 * x); } a.needsUpdate = true; });
       if (props.flag.visible) { const a = props.flagGeo.attributes.position, q = props.flagRest; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setZ(i, Math.sin(clock * 9 - x * 12) * .28 * x); } a.needsUpdate = true; }
-      majSocles(dt); stepFx(dt); updateParts(dt); updateTargets(); updateCam(dt); updateTrail();
+      stepFx(dt); updateParts(dt); updateTargets(); updateCam(dt); updateTrail();
       if (view === 'board') shadowBox(0, 0, Math.hypot(W, L) / 2 + 1); else shadowBox(focus.x, focus.z, focusR);
     }
     function draw() { renderer.render(scene, cam); drawFx(); }
@@ -1279,7 +1250,7 @@
       reset(b) { buts = 0; abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
       setView(p) { p = p ? 1 : 0; if (p === view0) return Promise.resolve(); view0 = p; tm.forEach(g => { g.chev.rotation.y = p ? Math.PI : 0; }); const b = p ? Math.PI : 0, d = RM ? .01 : .85; if (view !== 'board' || asleep()) { az = b; azA = null; return Promise.resolve(); } azA = { t: 0, d: d, a: az, b: b }; return new Promise(r => setTimeout(r, d * 1000 / speed)); },
       setInsets(i) { insets = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; fit = null; resize(); },
-      cible: (x, y) => { const c = pick(x, y); return c ? { row: c.row, lane: c.lane } : null; }, setPawns: setPawns, setTargets: setTargets, clearTargets: clearTargets, setPossession: setPoss, play: play,
+      setTargets: setTargets, clearTargets: clearTargets, setPossession: setPoss, play: play,
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
       destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { renderer.dispose(); } catch (e) { } },
       _variant: null,
@@ -1298,7 +1269,7 @@
   let impl = null, ready = null; const st = { mode: 'off', ball: { row: 0, lane: 0 }, view: 0, insets: null, poss: 0, speed: 1, targets: null, cb: null };
   function use2D(el) {
     if (!S.Scene2D) { console.warn('Scène de secours absente'); return null; }
-    const i = S.Scene2D.create(el); if (st.insets) i.setInsets(st.insets); i.setSpeed(st.speed); i.setView(st.view); i.reset(st.ball); i.setPossession(st.poss); if (st.pions) i.setPawns(st.pions); i.setMode(st.mode); if (st.targets) i.setTargets(st.targets, st.cb); return i;
+    const i = S.Scene2D.create(el); if (st.insets) i.setInsets(st.insets); i.setSpeed(st.speed); i.setView(st.view); i.reset(st.ball); i.setPossession(st.poss); i.setMode(st.mode); if (st.targets) i.setTargets(st.targets, st.cb); return i;
   }
   function track(ev) { // suit la balle, utile si on bascule vers le secours
     if (ev.type === 'move') st.ball = ev.to; else if ((ev.type === 'saved' || ev.type === 'cornerPlaced') && ev.ball) st.ball = ev.ball; else if (ev.type === 'kickoff' || ev.type === 'halfStart') st.ball = { row: 0, lane: 0 };
@@ -1321,8 +1292,6 @@
     setView(p) { st.view = p ? 1 : 0; return impl ? impl.setView(st.view) : Promise.resolve(); },
     setInsets(i) { st.insets = i; impl && impl.setInsets(i); },
     setTargets(c, cb) { st.targets = c; st.cb = cb; impl && impl.setTargets(c, cb); },
-    cible(x, y) { return impl && impl.cible ? impl.cible(x, y) : null; },
-    setPawns(o, muet) { st.pions = o; impl && impl.setPawns(o, muet); },
     clearTargets() { st.targets = null; st.cb = null; impl && impl.clearTargets(); },
     setPossession(p) { st.poss = p; impl && impl.setPossession(p); },
     play(ev) { if (!impl || !ev) return Promise.resolve(); track(ev); return impl.play(ev); },

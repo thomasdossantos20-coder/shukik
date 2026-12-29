@@ -57,7 +57,7 @@
       uniform sampler2D uGrain, uTaches; uniform float uPlateau, uMoy, uZF; uniform vec4 uT;
       vec3 gazon(vec2 p, float d, float ta) { // tonte en damier (elle suit les cases), vert profond de près, jaune-vert au loin
         float b = (ta - .5) * .5 * (1. - uPlateau), k = mod(floor((p.y + b + uT.x * .5) / uT.y) + step(p.x + b, 0.), 2.);
-        vec3 c = mix(${lin('#4a9c22')}, ${lin('#68b52c')}, k);
+        vec3 c = mix(${lin('#378a22')}, ${lin('#55aa2b')}, k);
         vec3 pres = mix(${lin('#23761f')}, ${lin('#379526')}, k), loin = mix(${lin('#6aa61f')}, ${lin('#90c02a')}, k);
         return mix(mix(pres, loin, smoothstep(3., 24., d)), c, uPlateau);
       }
@@ -74,7 +74,7 @@
           float dS = distance(vSol, cameraPosition), ta = texture2D(uTaches, vSol.xz * .045).r;
           float g1 = texture2D(uGrain, vSol.xz * vec2(.36, .30)).r, g2 = texture2D(uGrain, vSol.xz * vec2(.115, .085) + .37).r; // la grande maille prend le relais au loin
           float tg = clamp(.5 + (mix(g1, g2, mix(smoothstep(7., 20., dS) * .75, .85, uPlateau)) - uMoy) * 1.35, 0., 1.);
-          float te = mix(.5, tg, mix(1., .50, uPlateau));
+          float te = mix(.5, tg, mix(1., .80, uPlateau));
           ${fond === 'herbe' ? 'diffuseColor.rgb = tons(gazon(vSol.xz, dS, ta), te) * (.86 + .28 * ta);'
             : fond === 'peint' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, tons(diffuseColor.rgb, mix(.5, te, .8)), .9); diffuseColor.a *= mix(smoothstep(.10, .34, te), 1., .35);'
             : `float bo = abs(vBord.y * 2. - 1.), se = .20 + .34 * bo * bo * bo + .34 * (ta - .40);
@@ -112,7 +112,7 @@
         void main() {
           vec4 c = texture2D(uTouffes, vUv); if (c.a < .5) discard;
           vec3 b = gazon(vP.xz, vP.y, .5); vec2 a = abs(vP.xz); // dans les zones peintes, l'herbe est peinte aussi
-          if (a.x < uT.z * .5 && a.y < uT.x * .5 && a.y > uT.x * .5 - uZF * uT.y) b = ${lin('#b4912a')};
+          if (a.x < uT.z * .5 && a.y < uT.x * .5 && a.y > uT.x * .5 - uZF * uT.y) b = mix(b, ${lin('#d9a920')}, .38);
           if (a.x < uT.w * .5 && a.y < uT.x * .5 && a.y > uT.x * .5 - uT.y) b = ${lin('#c01018')};
           gl_FragColor = vec4(tons(b, .10 + c.r * (.62 + .38 * smoothstep(0., .5, vUv.y))) * (.95 + .35 * vR), 1.);
           #include <colorspace_fragment>

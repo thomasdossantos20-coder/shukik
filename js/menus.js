@@ -388,6 +388,23 @@
       h('div', { class: 'face-bas' }, h('p', { class: 'face-info', text: (F.label || 'Match') + (options.mode === 'duo' ? ', à deux' : ', contre l’ordinateur') }), go, msg)), { sansFocus: false });
   }
 
+  /* séries gardées sur ce téléphone : contre l'ordinateur, à deux, en ligne, chacune à part */
+  function compter(opt, w, noms) {
+    const CS = 'shukik.series'; let t = {}; try { t = JSON.parse(localStorage.getItem(CS) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
+    const garder = function () { try { localStorage.setItem(CS, JSON.stringify(t)); } catch (e) { /* stockage indisponible */ } };
+    if (!opt.net && opt.mode !== 'duo') {
+      const s = t.cpu || (t.cpu = { n: 0, max: 0 }), avant = s.n, max = s.max; s.n = w === 0 ? s.n + 1 : 0; s.max = Math.max(max, s.n); garder();
+      return { bouton: w === 0 ? 'Rejouer' : 'Revanche', texte: w ? (avant > 1 ? 'Ta série s’arrête à ' + avant + ' victoires.' : max > 1 ? 'Ton record : ' + max + ' victoires de suite.' : '') :
+        !max ? 'Ta première victoire contre l’ordinateur !' : s.n < 2 ? (max > 1 ? 'Ton record : ' + max + ' victoires de suite.' : '') : s.n + ' victoires de suite' + (s.n > max ? ', ton record !' : '. Ton record : ' + s.max + '.') };
+    }
+    const moi = opt.net ? opt.net.moi : 0, cle = (opt.net ? 'ligne|' : 'duo|') + noms[moi] + '|' + noms[1 - moi], p = t.paires || (t.paires = {}), d = p[cle] || [0, 0, null], id = opt.net ? opt.seed : null;
+    if (id == null || d[2] !== id) { d[w === moi ? 0 : 1]++; d[2] = id; } // page rechargée : le même match ne compte qu'une fois
+    delete p[cle]; p[cle] = d; const l = Object.keys(p); if (l.length > 30) delete p[l[0]]; garder();
+    const a = d[moi ? 1 : 0], b = d[moi ? 0 : 1];
+    return { bouton: a === b ? 'La belle' : 'Revanche', texte: a + b > 1 ? 'Vos matchs : ' + noms[0] + ' ' + a + ' - ' + b + ' ' + noms[1] : '' };
+  }
+  const COUPE = '<svg viewBox="0 0 120 170" aria-hidden="true" focusable="false"><g stroke="#0a0a0c" stroke-width="6" stroke-linejoin="round"><path d="M26 24H8Q4 66 40 78L42 66Q20 58 21 37H27ZM94 24H112Q116 66 80 78L78 66Q100 58 99 37H93Z" fill="#d99a12"/><path d="M50 92H70L74 126H46Z" fill="#d99a12"/><path d="M22 10H98Q100 96 60 100Q20 96 22 10Z" fill="#ffd338"/><path d="M36 126H84L92 160H28Z" fill="#1a49b6"/></g><path d="M34 18H48Q46 66 58 90Q34 78 34 18Z" fill="#fff3b0"/><path d="M80 18H90Q90 66 72 86Q82 60 80 18Z" fill="#e8a91c"/><path d="M40 138H80" stroke="#fff" stroke-width="5"/></svg>';
+
   /* ---------- 4. résultat ---------- */
   function showResult(r) {
     r = r || {}; scene('off');
@@ -400,6 +417,8 @@
     const avt = function (i) { return J[i].avatar || (opt.players && opt.players[i] && opt.players[i].avatar) || {}; };
     const ligne = !!opt.net, perdu = ligne ? w !== opt.net.moi : opt.mode === 'cpu' && w === 1;
 
+    const suivi = compter(opt, w, [nom(0), nom(1)]), FACON = { penalty: 'penalty', freekick: 'coup franc' }, buts = r.buts || [];
+    const deCamp = function (p) { return h('p', { text: buts.filter(function (b) { return b.p === p; }).map(function (b) { return b.min + ' ' + (FACON[b.how] || 'tir'); }).join(', ') }); };
     const lignes = [['Tirs', 'shots'], ['Parades', 'saves'], ['Ballons repris', 'steals'], ['Fautes', 'fouls']].filter(function (x) { return Array.isArray(st[x[1]]); }).map(function (x) {
       const a = +st[x[1]][0] || 0, b = +st[x[1]][1] || 0, m = Math.max(a, b, 1);
       return h('tr', {},
@@ -407,7 +426,7 @@
         h('th', { scope: 'row', text: x[0] }),
         h('td', {}, h('b', { text: b }), h('span', { class: 'barre b1', style: '--v:' + b / m })));
     });
-    const revanche = h('button', { class: 'btn', type: 'button', text: 'Revanche', onclick: function () {
+    const revanche = h('button', { class: 'btn', type: 'button', text: suivi.bouton, onclick: function () {
       son('tap'); if (ligne) { S.Reseau.pret(); return; }
       if (S.Match && S.Match.start && opt.players) { show('aucun'); S.Match.start(opt); } else show('joueurs');
     } }), attente = h('p', { class: 'res-attente', role: 'status' });
@@ -417,17 +436,20 @@
       attente.textContent = !la ? n + ' est parti.' : v.veux ? 'On attend ' + n + '...' : a.veut ? n + ' veut sa revanche !' : '';
     };
     const quitter = function (f) { return function () { son('tap'); f(); }; };
-    poser('resultat', h('section', { class: 'ecran res gagne' + w },
-      h('div', { class: 'res-fond', 'aria-hidden': 'true' }, h('div', { class: 'traits' })),
+    poser('resultat', h('section', { class: 'ecran res gagne' + w + (r.decor ? ' decor' : '') },
+      h('div', { class: 'res-fond', 'aria-hidden': 'true', style: r.decor ? 'background-image:url(' + r.decor + ')' : null }, h('div', { class: 'traits' })),
       h('h1', { class: 'res-titre', text: perdu ? nom(w) + ' l’emporte' : 'Victoire de ' + nom(w) }),
       h('div', { class: 'res-duel', 'aria-hidden': 'true' },
+        h('div', { class: 'res-coupe', html: COUPE }),
         h('div', { class: 'res-gagnant', html: avatar(avt(w), { team: w, mood: 'joie' }) }),
         h('div', { class: 'res-perdant', html: avatar(avt(l), { team: l, mood: 'triste' }) })),
       h('div', { class: 'res-bilan' },
         h('div', { class: 'res-score' },
           h('span', { class: 'n', text: nom(0) }), h('strong', { 'aria-label': sc[0] + ' à ' + sc[1] }, h('span', { text: sc[0] }), h('i', {}), h('span', { text: sc[1] })), h('span', { class: 'n', text: nom(1) })),
+        buts.length ? h('div', { class: 'res-buts', role: 'group', 'aria-label': 'Buts' }, deCamp(0), deCamp(1)) : null,
         tab ? h('p', { class: 'res-tab', text: 'Tirs au but : ' + tab[0] + ' à ' + tab[1] }) : null,
         lignes.length ? h('table', { class: 'res-stats' }, h('caption', { class: 'sr', text: 'Statistiques : ' + nom(0) + ' à gauche, ' + nom(1) + ' à droite' }), h('tbody', {}, lignes)) : null,
+        suivi.texte ? h('p', { class: 'res-serie', text: suivi.texte }) : null,
         h('div', { class: 'res-actions' },
           revanche,
           h('button', { class: 'btn noir', type: 'button', text: 'Accueil', onclick: quitter(function () { if (ligne) S.Reseau.quitter(); try { S.Match && S.Match.game && S.Match.quit && S.Match.quit(); } catch (e) { /* déjà quitté */ } show('accueil'); }) })), ligne ? attente : null)));

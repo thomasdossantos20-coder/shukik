@@ -168,10 +168,17 @@
 .res-fond { position: fixed; inset: 0; overflow: hidden; }
 .res.gagne0 .res-fond { background: var(--ciel); } .res.gagne1 .res-fond { background: var(--bleu); }
 .res-fond .traits { background: repeating-conic-gradient(from 0deg at 42% 44%, rgb(255 255 255 / .2) 0 3deg, transparent 3deg 9deg, rgb(255 255 255 / .1) 9deg 10deg, transparent 10deg 16deg); }
+.res.gagne0.decor .res-fond, .res.gagne1.decor .res-fond { background-color: var(--nuit); background-size: cover; background-position: 50% 0; }
+.decor .res-fond .traits { background: repeating-conic-gradient(from 0deg at 50% 44%, rgb(255 255 255 / .42) 0 1.4deg, transparent 1.4deg 9deg, rgb(255 255 255 / .3) 9deg 9.8deg, transparent 9.8deg 16deg); -webkit-mask: radial-gradient(circle at 50% 44%, transparent 16%, #000 46%); mask: radial-gradient(circle at 50% 44%, transparent 16%, #000 46%); }
+.decor .res-titre { -webkit-text-stroke: .13em var(--noir); paint-order: stroke fill; }
+.res-coupe { flex: none; height: min(62cqh, 36cqw); aspect-ratio: 120/170; margin-right: -7cqw; animation: saute .5s .45s var(--ease-punch) both; } .res-coupe svg { display: block; width: 100%; height: 100%; }
+.gagne1 .res-coupe { order: 2; margin: 0 0 0 -7cqw; }
+.res-buts { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; font: 700 14px/1.25 var(--f-texte); } .res-buts p:first-child { text-align: right; }
+.res-serie { text-align: center; font: italic 800 21px/1.15 var(--f-titre); color: var(--bleu); margin: 0 0 10px; }
 .res-titre { position: relative; font-size: clamp(38px, 11.5vw, 84px); padding: calc(var(--sat) + 16px) 16px 0; text-align: center; animation: entre-g .5s var(--ease-out) both; overflow-wrap: anywhere; }
 .res-duel { position: relative; display: flex; justify-content: center; align-items: flex-end; margin: 4px 0 -30px; container-type: size; }
-.res-gagnant { height: min(100cqh, 64cqw); aspect-ratio: 1; animation: saute .5s .15s var(--ease-punch) both; }
-.res-perdant { height: min(66cqh, 40cqw); aspect-ratio: 1; margin-left: -7cqw; animation: entre-d .5s .3s var(--ease-out) both; }
+.res-gagnant { height: min(100cqh, 74cqw); aspect-ratio: 1; animation: saute .5s .15s var(--ease-punch) both; }
+.res-perdant { height: min(46cqh, 28cqw); aspect-ratio: 1; margin-left: -7cqw; animation: entre-d .5s .3s var(--ease-out) both; }
 .gagne1 .res-perdant { order: -1; margin: 0 -7cqw 0 0; }
 .gagne1 .res-gagnant, .gagne0 .res-gagnant { z-index: 1; }
 .res-bilan { position: relative; z-index: 2; background: var(--blanc); color: var(--encre); padding: 34px 18px calc(var(--sab) + 16px); clip-path: polygon(0 26px, 100% 0, 100% 100%, 0 100%); }
@@ -300,7 +307,7 @@
 .lv-duo figure { margin: 0; }
 .lv-duo.passe { border-top: 3px solid var(--noir); padding: 16px 0; align-items: center; }
 .terrain { display: block; width: 100%; max-height: 74dvh; }
-.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: #f39a2d; }
+.terrain .pair { fill: var(--vert); } .terrain .impair { fill: #43991f; } .terrain .cf { fill: url(#zcf); }
 .terrain .zone { fill: var(--rouge); stroke: var(--blanc); stroke-width: 4; }
 .terrain .ligne { stroke: rgb(255 255 255 / .75); stroke-width: 2; }
 .terrain .milieu { stroke: var(--blanc); stroke-width: 4; } .terrain .rond { fill: none; stroke: var(--blanc); stroke-width: 4; }
@@ -311,7 +318,7 @@
 .terrain .pt { fill: var(--noir); } .terrain .tp { fill: var(--blanc); font: 700 15px var(--f-texte); text-anchor: middle; }
 .legende { margin: 0; } .legende dt { font: italic 800 20px/1.1 var(--f-titre); display: flex; align-items: center; gap: 8px; } .legende dd { margin: 2px 0 12px; font-size: 15px; line-height: 1.35; }
 .legende i { width: 20px; height: 20px; flex: none; border: 3px solid var(--noir); }
-.legende .zone { background: var(--rouge); } .legende .cf { background: #f39a2d; } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
+.legende .zone { background: var(--rouge); } .legende .cf { background: repeating-linear-gradient(135deg, #f3c02c 0 4px, #6fa62b 4px 9px); } .legende .centre { background: var(--blanc); border-radius: 50%; } .legende .milieu { height: 6px; background: var(--noir); border: 0; }
 .lances { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
 .lances li { display: grid; grid-template-columns: 1.75fr auto 1fr 84px; align-items: center; gap: 8px; background: var(--craie); padding: 8px 0 8px 10px; }
 .lances span { display: flex; align-items: center; gap: 5px; } .lances .contre { font-size: 14px; }

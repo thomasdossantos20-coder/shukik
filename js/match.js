@@ -29,7 +29,7 @@
   }
   function garde(p, ms) {
     if (!p || !p.then || turbo) return Promise.resolve();
-    return new Promise(r => { const t = setTimeout(r, ms); const f = () => { clearTimeout(t); r(); }; p.then(f, f); });
+    return new Promise(r => { const t = FX.minuterie(r, ms), f = () => { t.fin(); r(); }; p.then(f, f); });
   }
   const DELAI = { move: 3500, shot: 5000, goal: 8500, saved: 5500, dice: 6000, cornerWon: 6000, shootoutShot: 7500, over: 5500 };
   const jouerScene = ev => turbo ? Promise.resolve() : garde(scene('play', ev), DELAI[ev.type] || 2500);
@@ -173,10 +173,10 @@
       if (choisie) { x = pan.left - zone.left + 8 + d.sw / 2; y = pan.bottom - zone.top - 6 - d.sh / 2; r = -3; e = 1; }
       el.style.transform = 'translate(' + (x - d.sw / 2) + 'px,' + (y - d.sh / 2) + 'px) rotate(' + r + 'deg) scale(' + e + ')';
       el.style.zIndex = choisie ? 30 : i + 1;
-      el.classList.toggle('jouable', j); el.classList.toggle('sombre', tour ? jouables && !j && !choisie : m.actif !== m.vue);
+      el.classList.toggle('jouable', j); el.classList.toggle('sombre', tour ? !j && !choisie : m.actif !== m.vue); el.classList.toggle('ajeter', !!tour && !jouables && !choisie && m.L.actions.some(a => a.type === 'discard'));
       el.classList.toggle('choisie', choisie); el.classList.toggle('neuve', m.neuf === c.id);
       el.setAttribute('aria-pressed', choisie);
-      el.setAttribute('aria-label', def(c).label + (tour ? (j ? ', jouable' : ', pas jouable maintenant') : ''));
+      el.setAttribute('aria-label', def(c).label + (tour ? (j ? ', jouable' : jouables ? ', pas jouable maintenant' : ', à jeter') : ''));
       el.tabIndex = tour ? 0 : -1;
     });
   }
@@ -243,12 +243,12 @@
     const versZone = a && a.targets && a.targets.length === 1 && a.targets[0].lane === 0;
     if (a) switch (a.use) {
       case 'move': return {
-        b: versZone ? 'Entrer dans la zone' : 'Avancer de ' + v,
+        b: versZone ? 'Dans la zone' : 'Avancer de ' + v,
         d: (d.kind === 'inter' ? 'Plus de déplacement en main : elle fait avancer la balle. ' : '') + (versZone ? 'La balle entre dans la SHUKIK-ZONE, d\'où l\'on tire.' : 'La balle avance de ' + v + ' ligne' + s(v) + '. Choisis ton aile.')
       };
       case 'shot': return { b: 'Tirer au but', d: 'But, sauf si ' + adv + ' a une carte Arrêt ou Corner.' };
-      case 'penalty': return { b: 'Tirer un penalty', d: 'Tes 2 dés contre 1. Carton jaune pour ' + adv + '.' };
-      case 'freekick': return { b: 'Tirer un coup franc', d: 'Ton dé contre le sien. Carton jaune pour ' + adv + '.' };
+      case 'penalty': return { b: 'Penalty', d: 'Tes 2 dés contre 1. Carton jaune pour ' + adv + '.' };
+      case 'freekick': return { b: 'Coup franc', d: 'Ton dé contre le sien. Carton jaune pour ' + adv + '.' };
       case 'steal': return { b: 'Intercepter', d: 'Tu prends la balle' + (versZone ? ', tu entres dans la SHUKIK-ZONE' : a.targets.length ? ', tu avances de ' + v : '') + ' et tu rejoues.' };
       case 'foul': return { b: 'Faire faute', d: 'Tu prends la balle sur place et tu rejoues.' };
       case 'offside': return { b: 'Siffler hors-jeu', d: adv + ' est dans ton camp : tu prends la balle et tu rejoues.' };
@@ -268,8 +268,8 @@
     const L = m.L, p = L.player, b = m.g.state.ball, a = L.actions, adv = m.noms[1 - p];
     const use = u => a.some(x => x.use === u), jouable = a.some(x => x.type === 'play'), extra = m.g.state.extraTime;
     if (!jouable && !extra) {
-      if (L.attacking) return G.isZone(b, p) ? ['Pas de carte Tir', 'Jette une carte : tu piocheras au prochain tour.'] : ['Impossible d\'avancer', 'Aucune carte jouable : choisis-en une à jeter.'];
-      return ['Rien pour prendre la balle', 'Aucune carte jouable : choisis-en une à jeter.'];
+      if (L.attacking) return G.isZone(b, p) ? ['Il te faut un Tir ou une Faute', 'Jette une carte : tu piocheras au prochain tour.'] : ['Impossible d\'avancer', 'Aucune carte jouable : choisis-en une à jeter.'];
+      return [G.isZone(b, 1 - p) ? 'Danger devant ton but !' : 'Rien pour prendre la balle', 'Aucune carte pour prendre la balle : choisis-en une à jeter.'];
     }
     if (!jouable) return ['Plus de coup possible', 'Tu ne peux que passer.'];
     if (L.attacking) {
@@ -280,7 +280,7 @@
       return ['À toi d\'attaquer', 'Choisis un déplacement pour avancer vers le but.'];
     }
     const noms = []; if (use('steal')) noms.push('Interception'); if (use('offside')) noms.push('Hors-jeu'); if (use('foul')) noms.push('Faute');
-    return ['Prends la balle à ' + adv, 'Tu peux jouer ' + (noms.length > 2 ? noms.slice(0, -1).join(', ') + ' ou ' + noms[noms.length - 1] : noms.join(' ou ')) + (extra ? ', ou passer.' : ', ou jeter une carte.')];
+    return [G.isZone(b, 1 - p) ? 'Danger devant ton but !' : 'Prends la balle à ' + adv, 'Tu peux jouer ' + (noms.length > 2 ? noms.slice(0, -1).join(', ') + ' ou ' + noms[noms.length - 1] : noms.join(' ou ')) + (extra ? ', ou passer.' : ', ou jeter une carte.')];
   }
 
   function bouton(txt, cls, f, attrs) {
@@ -307,10 +307,10 @@
     const c = m.sel != null && m.mains[m.vue].find(x => x.id === m.sel);
     q.panneau.classList.toggle('avec-carte', !!c);
     if (!c) {
-      const t = consigne(m); dire(m, t[0], (m.sansPioche ? 'Pas de pioche à ce tour. ' : '') + t[1]);
+      const t = consigne(m); dire(m, t[0], (m.raison ? m.raison + ' ' : m.sansPioche ? 'Pas de pioche à ce tour. ' : '') + t[1]);
       if (peutPasser) {
         const b = bouton('Passer', 'blanc', () => jouer(m, { type: 'pass' }), { a: 'pass' });
-        if (L.actions.some(x => x.type === 'play')) { b.className = 'm-jeter'; q.panneau.classList.add('second'); q.jeter.appendChild(b); } else q.actions.appendChild(b);
+        if (L.actions.some(x => x.type === 'play')) { q.panneau.classList.add('second'); q.jeter.appendChild(b); } else q.actions.appendChild(b);
       }
       return;
     }
@@ -319,15 +319,13 @@
     dire(m, def(c).label, rien && jeter && !a ? t.d.replace(/^Garde-la : elle/, 'Attention, elle') : t.d);
     if (a) {
       if (a.targets && a.targets.length > 1) {
-        [-1, 1].forEach(k => q.actions.appendChild(bouton(k < 0 ? 'Aile gauche' : 'Aile droite', k < 0 ? 'g' : 'd', () => jouer(m, viser(m, a, k)), { a: 'play', cote: k })));
+        [-1, 1].forEach(k => { const b = bouton(k < 0 ? 'Gauche' : 'Droite', k < 0 ? 'g' : 'd', () => jouer(m, viser(m, a, k)), { a: 'play', cote: k }); b.setAttribute('aria-label', k < 0 ? 'Aile gauche' : 'Aile droite'); q.actions.appendChild(b); });
       } else q.actions.appendChild(bouton(t.b, '', () => jouer(m, viser(m, a, 1)), { a: 'play' }));
     }
     if (jeter) {
-      const b = bouton('Jeter', 'blanc', () => jouer(m, { type: 'discard', card: c.id }), { a: 'discard' });
-      if (!rien) { b.className = 'm-jeter'; q.jeter.appendChild(b); } else q.actions.appendChild(b);
+      q.actions.appendChild(bouton(rien ? 'Jeter cette carte' : 'Jeter', 'blanc jeter', () => jouer(m, { type: 'discard', card: c.id }), { a: 'discard' }));
     } else if (peutPasser) {
-      const b = bouton('Passer', 'blanc', () => jouer(m, { type: 'pass' }), { a: 'pass' });
-      if (a) { b.className = 'm-jeter'; q.jeter.appendChild(b); } else q.actions.appendChild(b);
+      q.actions.appendChild(bouton('Passer', 'blanc jeter', () => jouer(m, { type: 'pass' }), { a: 'pass' }));
     }
   }
 
@@ -336,7 +334,7 @@
     if (turbo) return;
     const k = 'aide.' + cle + (m.duo && m.vue === 1 ? '.b' : '');
     if (lire(k, '')) return;
-    ecrire(k, '1'); poser(m.q.aide, texte); m.q.aide.hidden = false; m.aideT = performance.now();
+    ecrire(k, '1'); poser(m.q.aide, texte); m.q.aide.hidden = false; m.q.aide.classList.toggle('haut', enBas(m)); m.aideT = performance.now();
     FX.anim(m.q.aide, [{ transform: 'translateX(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, fill: 'none' });
   }
   function fermerAide(m) { if (m && !m.q.aide.hidden && performance.now() - m.aideT > 700) m.q.aide.hidden = true; }
@@ -405,6 +403,15 @@
     d.append(c[0], $('strong', '', m.score[0] + ' - ' + m.score[1]), c[1]); f.appendChild(d);
   }
 
+  // mi-temps : les buts et les chiffres de la première période
+  const FACON = { penalty: 'penalty', freekick: 'coup franc' };
+  function bilan(m, f) {
+    const st = m.g.state.stats, t = $('div', 'm-bilan');
+    if (m.buts.length) t.append(...[0, 1].map(p => $('span', 'm-buts', m.buts.filter(b => b.p === p).map(b => b.min + ' ' + (FACON[b.how] || 'tir')).join(', '))));
+    [['Tirs', 'shots'], ['Parades', 'saves'], ['Ballons repris', 'steals'], ['Fautes', 'fouls']].forEach(x => t.append($('b', '', st[x[1]][0]), $('span', '', x[0]), $('b', '', st[x[1]][1])));
+    f.appendChild(t);
+  }
+
   // duo : la main disparaît AVANT que l'écran de passage ne s'affiche
   async function passage(m, p, pourquoi, tir) {
     if (!m.duo || m.vue === p) return;
@@ -429,12 +436,18 @@
   /* ---------- un événement ---------- */
   const PLAY = { move: c => 'Avance de ' + def(c).value, shot: () => 'Tir !', penalty: () => 'Penalty !', freekick: () => 'Coup franc !', steal: () => 'Interception !', foul: () => 'Faute !', offside: () => 'Hors-jeu !', save: () => 'Arrêt !', deflect: () => 'Corner !' };
   const DIT = { move: d => (d.kind === 'inter' ? 'joue ' + d.label + ' et ' : '') + 'avance de ' + d.value, shot: () => 'tire au but !', penalty: () => 'obtient un penalty !', freekick: () => 'obtient un coup franc !', steal: d => 'joue ' + d.label, foul: () => 'fait faute', offside: () => 'réclame le hors-jeu', save: () => 'joue Arrêt', deflect: () => 'joue Corner' };
-  const bande = (m, t, o) => FX.bandeau(t, Object.assign({ y: S.Scene ? tiers(m) : milieu(m), max: (innerHeight - m.haut - m.bas) * .27 }, o));
+  const libre = m => innerHeight - m.haut - m.bas;
+  const bande = (m, t, o) => FX.bandeau(t, Object.assign({ y: S.Scene ? tiers(m) : milieu(m), max: libre(m) * .19 }, o));
+  // balle dans la moitié basse de l'écran
+  const enBas = m => !!m.balle && m.balle.row > 0 && (m.balle.row <= G.N()) === (m.camera !== 1);
+  const loin = m => ({ y: m.haut + libre(m) * (enBas(m) ? .30 : .80), max: libre(m) * .13 });
 
   const CINE = { shot: 1, goal: 1, saved: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1, steal: 1, turn: 0, draw: 0, play: 0, move: 0, kickoff: 0, halfStart: 0, cornerPlaced: 0 };
   async function evenement(m, ev, i, evs) {
     const q = m.q, p = ev.player, nom = p != null ? m.noms[p] : '';
     if (CINE[ev.type] != null && !(m.enTir && ev.type === 'draw')) m.r.classList.toggle('cine', CINE[ev.type] === 1 && !!S.Scene); // plans de cinéma : les piles s'effacent
+    if (/^(steal|saved|goal|diceReady|cornerWon|halfStart|halfEnd|shootoutStart|over)$/.test(ev.type)) tendre(m, -1);
+    if (ev.type === 'move') m.balle = ev.to; else if (ev.ball) m.balle = ev.ball; else if (ev.type === 'kickoff' || ev.type === 'halfStart') m.balle = null;
     switch (ev.type) {
       case 'toss':
         son('sifflet'); parle('envoi', .75); jouerScene(ev);
@@ -516,16 +529,16 @@
         break;
 
       case 'enterZone':
-        jouerScene(ev); FX.vibrer(20); m.dernier = nom + ' est dans la SHUKIK-ZONE !';
-        await bande(m, 'Shukik-zone', { ton: p ? 'bleu' : 'blanc', sous: nom + ' est devant le but', duree: 760 });
+        tendre(m, p); jouerScene(ev); FX.vibrer(20); m.dernier = nom + ' est dans la SHUKIK-ZONE !';
+        await bande(m, 'Shukik-zone', { ton: p ? 'bleu' : 'blanc', sous: m.duo ? nom + ' est devant le but' : p === m.moi ? 'Tu es devant le but' : nom + ' est devant ton but', duree: 700, ...loin(m) });
         break;
 
       case 'steal': {
         const t = { steal: 'Interception !', offside: 'Hors-jeu !', foul: 'Faute !' }[ev.how];
         const n = ev.how === 'steal' ? 'interception' : 'sifflet'; m.faute = ev.how === 'foul';
         const sc = jouerScene(ev); sonEv(m.faute ? 'sifflet_faute' : n);
-        if (n === 'sifflet') quand(n, sc, 0).then(() => { if (ev.how === 'offside') { son('drapeau'); parle('horsjeu', .5); } else parle('faute', .75); }); m.dernier = nom + ' a pris la balle.';
-        await Promise.all([sc, quand(n, sc, 0).then(() => { possession(m, p); FX.vibrer(30); if (!S.Scene) FX.secouer(4); return bande(m, t, { ton: TON[ev.how], sous: nom + ' prend la balle et rejoue', duree: 900 }); })]);
+        if (n === 'sifflet') quand(n, sc, 0).then(() => { if (ev.how === 'offside') { son('drapeau'); parle('horsjeu', .5); } else parle('faute', .75); }); m.dernier = nom + ' a pris la balle avec sa carte ' + { steal: 'Interception', offside: 'Hors-jeu', foul: 'Faute' }[ev.how] + '.'; if (!m.duo && p !== m.moi) m.raison = m.dernier;
+        await Promise.all([sc, quand(n, sc, 0).then(() => { possession(m, p); FX.vibrer(30); if (!S.Scene) FX.secouer(4); return bande(m, t, { ton: TON[ev.how], sous: nom + ' prend la balle et rejoue', duree: 700, y: m.haut + libre(m) * .87, max: libre(m) * .12 }); })]);
         m.faute = false;
         break;
       }
@@ -546,7 +559,7 @@
 
       case 'goal': {
         FX.elan(1); vitesse(m);
-        m.dernier = nom + ' a marqué !';
+        m.dernier = nom + ' a marqué !'; m.buts.push({ p: p, min: m.q.min.textContent, how: ev.how });
         const sc = jouerScene(ev); sonEv('but');
         const fete = async () => {
           await quand('but', sc, 250); exciter(1); vivant(m); parle('but', .55); // la balle est au fond : le score claque
@@ -603,8 +616,7 @@
 
       case 'dice':
         FX.elan(1); vitesse(m); sonEv('des');
-        await jouerScene(ev); if (!S.Scene) await FX.wait(500);
-        await calcul(m, ev);
+        await calcul(m, ev, jouerScene(ev));
         break;
 
       case 'shootoutShot': {
@@ -669,22 +681,36 @@
     await FX.wait(300);
   }
 
-  async function calcul(m, ev) {
-    const c = m.q.calc, att = ev.attacker, g = 1 - att; c.textContent = '';
-    const cote = (p, des, total, role) => {
-      const d = $('div', 'm-cote t' + p + (role === 'gardien' ? ' gar' : '')); d.append($('span', 'm-qui', m.noms[p]));
-      const r = $('div', 'm-des'); des.forEach(n => r.appendChild(de(n))); d.append(r, $('strong', '', total), $('span', 'm-role', role)); return d;
+  // les dés du tireur tombent, son total s'affiche ; puis celui du gardien, et le verdict
+  async function calcul(m, ev, sc) {
+    const c = m.q.calc, att = ev.attacker, g = 1 - att, so = ev.kind === 'shootout'; c.textContent = '';
+    const cote = (p, n, role) => {
+      const d = $('div', 'm-cote attend t' + p), z = $('div', 'm-des'), t = $('strong', '', '?'), r = $('span', 'm-role', role); for (let i = 0; i < n; i++) z.appendChild($('span', 'm-de vide'));
+      d.append($('span', 'm-qui', m.noms[p]), z, t, r); c.appendChild(d);
+      return (des, total, dit) => { z.textContent = ''; des.forEach(x => z.appendChild(de(x))); t.textContent = total; r.textContent = typo(dit); d.classList.remove('attend'); FX.claquer(t, 1.5); };
     };
-    const a = ev.attack, dbl = a.length > 1 && a[0] === a[1];
-    c.append(
-      cote(att, a, ev.attackTotal, a.length < 2 ? 'son dé' : dbl ? 'double : ' + a[0] + ' + ' + a[1] : 'le plus haut'),
-      $('i', 'm-vs', ev.attackTotal > ev.defense ? '>' : ev.attackTotal === ev.defense ? '=' : '<'),
-      cote(g, [ev.defense], ev.defense, 'gardien'));
+    const a = ev.attack, dbl = a.length > 1 && a[0] === a[1], tireur = cote(att, a.length, a.length > 1 ? '2 dés' : '1 dé'), vs = $('i', 'm-vs mot', 'contre'); c.appendChild(vs);
+    const gardien = cote(g, 1, 'gardien'), fin = $('p', 'm-verdict ' + ev.result, ev.result === 'goal' ? 'Plus que le gardien : but !' : ev.result === 'saved' ? 'Moins que le gardien : arrêt' : so ? 'Égalité : pas de but' : 'Égalité : corner'); c.appendChild(fin);
     c.classList.toggle('sansdes', !!S.Scene && S.Scene.kind === '3d'); // les vrais dés roulent juste au-dessus
     c.hidden = false; c.style.top = (S.Scene ? innerHeight - m.bas - c.offsetHeight / 2 - 14 : milieu(m)) + 'px';
-    annoncer(m, m.noms[att] + ' fait ' + ev.attackTotal + ', ' + m.noms[g] + ' fait ' + ev.defense);
+    dire(m, m.noms[att] + (a.length > 1 ? ' lance ses dés' : ' lance son dé'), m.enjeu || '');
     FX.anim(c, [{ transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 260, easing: FX.punch, fill: 'none' });
-    await FX.wait(ev.kind === 'shootout' ? 1100 : 1500); c.hidden = true;
+    await quand('de-tireur', sc, 600); vivant(m); tireur(a, ev.attackTotal, a.length < 2 ? 'son dé' : dbl ? 'double : ' + a[0] + ' + ' + a[1] : 'le plus haut');
+    await quand('de-gardien', sc, 600); vivant(m); gardien([ev.defense], ev.defense, 'gardien');
+    vs.classList.remove('mot'); vs.textContent = ev.attackTotal > ev.defense ? '>' : ev.attackTotal === ev.defense ? '=' : '<'; fin.classList.add('la');
+    m.q.live.textContent = m.noms[att] + ' fait ' + ev.attackTotal + ', ' + m.noms[g] + ' fait ' + ev.defense + '. ' + fin.textContent;
+    await Promise.all([sc, FX.wait(so ? 1050 : 1350)]); c.hidden = true;
+  }
+  // ce que ce tir change, dit à celui qui regarde l'écran. '' : rien de décisif.
+  function enjeu(m, p, kind) {
+    const st = m.g.state, o = 1 - p, moi = m.duo || p === m.moi, nom = m.noms[p];
+    if (kind !== 'shootout') {
+      const e = st.score[p] - st.score[o];
+      return e === 0 ? (moi ? 'Marque et tu passes devant !' : 'Un but, et ' + nom + ' passe devant.') : e === -1 ? (moi ? 'Marque et tu égalises !' : 'Un but, et ' + nom + ' égalise.') : '';
+    }
+    const T = st.shootout.shots, n = T[p].length + 1, a = T[p].filter(Boolean).length, b = T[o].filter(Boolean).length;
+    if (T[o].length !== n || n < 5) return '';
+    return a === b ? (moi ? 'Marque et tu gagnes !' : 'Un but, et ' + nom + ' gagne.') : a + 1 === b ? (moi ? 'Marque, sinon c\'est perdu !' : 'Sans but, tu gagnes.') : '';
   }
 
   function tableauTirs(m, actif) {
@@ -717,19 +743,23 @@
     }
   }
 
+  // la balle est devant un but : le cadre de la SHUKIK-ZONE bat, des traits d'encre bordent l'écran
+  function tendre(m, p) { if (m.tendu === p) return; m.tendu = p; m.r.classList.toggle('tendu', p >= 0); scene('tension', p); }
+
   function attendre(m) {
     const nom = m.noms[1 - m.moi]; viderPanneau(m);
-    dire(m, nom + ' réfléchit', m.poss !== m.moi ? nom + ' a la balle.' : 'Tu as la balle.');
+    dire(m, nom + ' réfléchit', m.poss !== m.moi ? m.raison || nom + ' a la balle.' : 'Tu as la balle.');
   }
 
   async function suite(m) {
     await porte(m);
     const L = m.g.legal(), st = m.g.state, p = L.player;
     m.L = L; m.sel = null; recaler(m); exciter(L.phase === 'save' ? .8 : st.half > 2 || G.isZone(st.ball, st.possession) ? .6 : .2);
+    if (L.phase === 'turn') tendre(m, G.isZone(st.ball, st.possession) ? st.possession : -1);
     if (L.phase === 'over') return terminer(m);
     if (L.phase === 'halftime') {
       const v = await ecran(m, 'm-mitemps', f => {
-        f.appendChild($('h2', '', 'Mi-temps')); grandScore(m, f);
+        f.appendChild($('h2', '', 'Mi-temps')); grandScore(m, f); bilan(m, f);
         f.appendChild($('p', 'm-sous', 'Toutes les cartes sont remélangées. ' + m.noms[1 - st.starter] + ' engage la 2e mi-temps.'));
       }, [{ t: '2e mi-temps', v: 'ok' }]);
       vivant(m); if (m.duo) { m.vue = null; rendreMain(m); }
@@ -753,7 +783,8 @@
       scene('setTargets', k, t => { if (m === cur && m.attente) jouer(m, { type: 'corner', lane: t.lane }); });
     } else if (L.phase === 'dice') {
       const kind = L.dice.kind, so = kind === 'shootout';
-      dire(m, !m.duo ? 'À toi de tirer' : m.noms[p] + ', à toi de tirer', kind === 'freekick' ? 'Fais plus que le gardien. Égalité : corner.' : 'Garde ton plus haut dé, un double s\'additionne.');
+      const e = m.enjeu = enjeu(m, p, kind), regle = 'Fais plus que le gardien. ' + (kind === 'freekick' ? 'Égalité : corner.' : 'Ton plus haut dé compte, un double s\'additionne.');
+      dire(m, m.duo ? m.noms[p] + ', à toi de tirer' : e || 'À toi de tirer', m.duo && e ? e + ' Fais plus que le gardien.' : regle);
       m.q.actions.appendChild(bouton('Lancer les dés', '', () => jouer(m, { type: 'roll' }), { a: 'roll' }));
       if (so) tableauTirs(m, p);
       if (kind === 'penalty') aide(m, 'penalty', 'Penalty : tu gardes le plus haut de tes 2 dés. Si le gardien fait moins, c\'est but. Autant, corner.');
@@ -779,7 +810,7 @@
     let a = null;
     if (m.cpu) { try { a = S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; } }
     attendre(m); placer(m);
-    if (L.phase === 'dice') { dire(m, nom + ' lance les dés', L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.'); if (L.dice.kind === 'shootout') tableauTirs(m, p); if (L.dice.kind === 'penalty') aide(m, 'penalty2', nom + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
+    if (L.phase === 'dice') { m.enjeu = enjeu(m, p, L.dice.kind); dire(m, nom + ' lance les dés', m.enjeu || (L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.')); if (L.dice.kind === 'shootout') tableauTirs(m, p); if (L.dice.kind === 'penalty') aide(m, 'penalty2', nom + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
     if (L.phase === 'save') dire(m, nom + ' plonge...', '');
     if (m.net) {
       a = await m.net.attendre(m.nb); await porte(m);
@@ -804,7 +835,7 @@
   function finReprise(m) {
     m.rejoue = false; turbo = false; FX.turbo = false; m.r.classList.remove('reprise');
     const st = m.g.state;
-    scene('reset', { row: st.ball.row, lane: st.ball.lane }); scene('setPossession', st.possession);
+    scene('reset', { row: st.ball.row, lane: st.ball.lane }); scene('setPossession', st.possession); m.tendu = null;
   }
   function reseau(m, v) {
     if (!m || !m.net || m.fini) return;
@@ -815,7 +846,7 @@
       ecran(m, 'm-mitemps', f => f.append($('h2', '', 'Fin du match'), $('p', 'm-sous', nom + ' a quitté la partie.')), [{ t: 'Accueil', v: 'ok' }]).then(() => { if (m === cur && !m.fini) quit(); });
       return;
     }
-    const t = !v ? '' : !v.relie ? 'Connexion perdue, on réessaie...' : a && !a.la ? nom + ' ne répond plus. On l\'attend, le match est gardé.' : '';
+    const t = !v ? '' : !v.relie ? 'Connexion perdue, on réessaie...' : a && !a.la ? nom + ' ne répond plus. On l\'attend, le match est gardé.' : a && a.pause ? nom + ' est en pause.' : '';
     if (m.q.reseau.textContent !== typo(t)) { poser(m.q.reseau, t); m.q.reseau.hidden = !t; }
   }
 
@@ -823,13 +854,14 @@
     const vus = {}, e = $('div', 'm-parade'); m.r.dataset.phase = 'save';
     dire(m, m.noms[1 - L.player] + ' tire !', 'Choisis ta parade.');
     e.appendChild($('h2', '', m.noms[1 - L.player] + ' tire !'));
-    const z = $('div', 'm-gants');
+    const z = $('div', 'm-gants'), ne = performance.now(), types = L.actions.map(a => a.use).filter((x, i, l) => l.indexOf(x) === i);
+    e.appendChild($('p', 'm-ordre', types.length > 1 ? 'Touche une carte pour l\'empêcher !' : types[0] === 'save' ? 'Touche ta carte pour l\'arrêter !' : 'Touche ta carte pour la détourner !'));
     L.actions.forEach(a => {
       const c = m.g.cardById(L.player, a.card); if (vus[c.type]) return; vus[c.type] = 1;
       const b = $('button', 'm-gant ' + c.type); b.type = 'button'; b.dataset.a = 'play'; b.dataset.id = c.id;
       const i = $('img'); i.src = S.cardImg(c.type); i.alt = '';
       b.append(i, $('b', '', c.type === 'arret' ? 'Arrêt' : 'Corner'), $('span', '', c.type === 'arret' ? 'Tu gardes la balle' : 'Détournée, elle reste à ' + m.noms[1 - L.player]));
-      b.onclick = () => { if (!m.attente) return; const im = rect(i); m.lache = { left: im.left, top: im.top, width: im.width, height: im.height }; e.remove(); m.parade = null; jouer(m, { type: 'play', card: a.card }); };
+      b.onclick = () => { if (!m.attente || (!turbo && performance.now() - ne < 500)) return; /* l'appui qui accélérait le tir ne choisit pas la parade */ const im = rect(i); m.lache = { left: im.left, top: im.top, width: im.width, height: im.height }; e.remove(); m.parade = null; jouer(m, { type: 'play', card: a.card }); };
       z.appendChild(b);
     });
     e.appendChild(z); m.parade = e; m.r.appendChild(e); FX.vibrer([20, 40, 20]);
@@ -844,7 +876,7 @@
     try { evs = m.g.act(action); } catch (e) { console.error('SHUKIK, action refusée', e); son('erreur'); return; }
     if (m.net) m.net.jouer(m.nb++, action);
     if (el) m.lache = boite(el);
-    m.attente = false; m.L = null; m.q.aide.hidden = true; if (m.phase === 'save') { if (m.parade) m.parade.remove(); m.parade = null; scene('setInsets', { top: m.haut, bottom: m.bas }); }
+    m.attente = false; m.L = null; m.raison = ''; m.q.aide.hidden = true; if (m.phase === 'save') { if (m.parade) m.parade.remove(); m.parade = null; scene('setInsets', { top: m.haut, bottom: m.bas }); }
     scene('clearTargets'); viderPanneau(m); dire(m, '', ''); if (el) placer(m);
     derouler(m, evs);
   }
@@ -852,7 +884,8 @@
   function terminer(m) {
     const st = m.g.state, r = {
       players: m.opt.players, score: st.score.slice(), winner: st.winner, stats: st.stats, options: m.opt,
-      shootout: st.shootout ? [0, 1].map(p => st.shootout.shots[p].filter(Boolean).length) : null
+      shootout: st.shootout ? [0, 1].map(p => st.shootout.shots[p].filter(Boolean).length) : null,
+      buts: m.buts, decor: S.Scene ? S.Scene.decor(st.winner) : ''
     };
     fermer(m); scene('setMode', 'menu');
     exciter(0);
@@ -861,18 +894,24 @@
   }
 
   /* ---------- pause ---------- */
+  // tout s'arrête sur place : animations, 3D, sons, voix. En ligne, l'autre téléphone n'est pas figé, il est prévenu.
+  function figer(m, b) {
+    FX.geler(b); scene('geler', b); m.r.classList.toggle('fige', b);
+    try { S.Audio && S.Audio.geler && S.Audio.geler(b); } catch (e) { /* son facultatif */ }
+    if (m.net && S.Reseau.pause) S.Reseau.pause(b);
+  }
   function pause(m) {
     if (!m || m.pause || m.fini) return;
-    son('tap'); let libre; m.pause = new Promise(r => { libre = r; }); FX.geler(true);
+    son('tap'); let libre; m.pause = new Promise(r => { libre = r; }); figer(m, true);
     const avant = document.activeElement, e = $('div', 'm-ecran m-menu'); e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Pause');
     const f = $('div', 'm-fiche'); f.appendChild($('h2', '', 'Pause'));
-    const reprendre = m.reprendre = () => { e.remove(); m.reprendre = null; m.pause = null; FX.geler(false); vitesse(m); libre(); if (avant && avant.isConnected) avant.focus({ preventScroll: true }); };
+    const reprendre = m.reprendre = () => { e.remove(); m.reprendre = null; m.pause = null; figer(m, false); if (!m.occupe) vitesse(m); libre(); if (avant && avant.isConnected) avant.focus({ preventScroll: true }); };
     const z = $('div', 'm-choix');
     const vit = () => 'Vitesse x' + (m.rapide ? 2 : 1);
     z.append(bouton('Reprendre', '', reprendre, { choix: 'reprendre' }));
     z.append(bouton('Règles', 'blanc', () => { try { S.Rules && S.Rules.open(); } catch (x) { console.warn(x); } }, { choix: 'regles' }));
     const duo = $('div', 'm-duo');
-    duo.append(bouton(vit(), 'noir', b => { m.rapide = !m.rapide; ecrire('vitesse', m.rapide ? '2' : '1'); b.firstChild.textContent = vit(); vitesse(m); }, { choix: 'vitesse' }));
+    duo.append(bouton(vit(), 'noir', b => { m.rapide = !m.rapide; ecrire('vitesse', m.rapide ? '2' : '1'); b.firstChild.textContent = typo(vit()); vitesse(m); }, { choix: 'vitesse' }));
     duo.classList.add('seul');
     const sons = $('div', 'm-sons'); sons.setAttribute('role', 'group'); sons.setAttribute('aria-label', 'Sons');
     [['musique', 'Musique'], ['effets', 'Effets'], ['voix', 'Voix']].forEach(c => {
@@ -889,7 +928,7 @@
 
   function fermer(m) {
     if (m.rejoue) { m.rejoue = false; turbo = FX.turbo = false; }
-    m.fini = true; m.attente = false; FX.vider(); FX.geler(false); FX.elan(1); scene('clearTargets');
+    tendre(m, -1); m.fini = true; m.attente = false; FX.vider(); figer(m, false); FX.elan(1); scene('clearTargets');
     const h = document.getElementById('hud'); if (h) h.textContent = '';
     if (cur === m) { cur = null; S.Match.game = null; }
   }
@@ -911,7 +950,7 @@
       moi: opt.mode === 'duo' ? null : opt.net ? opt.net.moi : 0, // ma place, null si on se passe le téléphone
       g: S.createGame({ names: noms, format: opt.format, seed: opt.seed, starter: opt.starter }),
       vue: null, camera: null, mains: [[], []], cartes: new Map(), neuf: null, sel: null, L: null, attente: false, occupe: false, pause: null, ecran: null,
-      sabot: 0, total: 0, half: 1, extra: 0, poss: 0, score: [0, 0], jaune: [0, 0], rouge: [false, false], tirs: [[], []], dernier: '', rapide: lire('vitesse', '1') === '2', fini: false
+      sabot: 0, total: 0, half: 1, extra: 0, poss: 0, score: [0, 0], buts: [], jaune: [0, 0], rouge: [false, false], tirs: [[], []], dernier: '', rapide: lire('vitesse', '1') === '2', fini: false
     };
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });

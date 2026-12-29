@@ -75,7 +75,7 @@
   }
 
   /* ---------- le salon ---------- */
-  let sa = null, liens = [], cle = null, bat = 0, attentes = [], jeton = 0, avantBat = 0;
+  let sa = null, liens = [], cle = null, bat = 0, attentes = [], jeton = 0, avantBat = 0, enPause = false;
   const ecoutes = [];
   const dire = sujet => { const v = vue(); ecoutes.forEach(f => { try { f(v, sujet || 'maj'); } catch (e) { console.error('SHUKIK, réseau', e); } }); };
 
@@ -101,7 +101,7 @@
     const la = !!sa.autre && !sa.autre.parti && Date.now() - sa.autre.vu < ABSENT;
     return {
       code: sa.code, moi: sa.role, format: sa.format, relie: liens.some(l => l.ouvert), erreur: sa.erreur || null,
-      autre: sa.autre ? { name: sa.autre.p.name || 'Joueur ' + (2 - sa.role), avatar: sa.autre.p.avatar, la: la, parti: !!sa.autre.parti, veut: sa.autre.veut > sa.no } : null,
+      autre: sa.autre ? { name: sa.autre.p.name || 'Joueur ' + (2 - sa.role), avatar: sa.autre.p.avatar, la: la, parti: !!sa.autre.parti, pause: la && !!sa.autre.pause, veut: sa.autre.veut > sa.no } : null,
       veux: sa.veut > sa.no, no: sa.no, depuis: sa.depuis
     };
   }
@@ -132,7 +132,7 @@
   }
   function battre() {
     if (!sa) return; avantBat = Date.now();
-    const o = { t: 'b', p: sa.profil, no: sa.no, n: sa.journal.length, veut: sa.veut };
+    const o = { t: 'b', p: sa.profil, no: sa.no, n: sa.journal.length, veut: sa.veut, z: enPause ? 1 : 0 };
     if (sa.role === 0) { o.inv = sa.autre && !sa.autre.parti ? sa.autre.id : null; o.f = sa.format; o.g = sa.graine; o.s = sa.debut; }
     return envoyer(o);
   }
@@ -153,8 +153,8 @@
         if (sa.role === 1 && o.inv !== sa.id) { if (o.inv) { if (!sa.autre) erreur('plein'); return void 0; } if (!sa.autre) battre(); return; }
         sa.autre = { id: o.de, vu: 0, veut: 0 };
       } else if (sa.role === 1 && o.inv && o.inv !== sa.id) { erreur('plein'); return; }
-      const a = sa.autre, etait = connu && !a.parti && Date.now() - a.vu < ABSENT, p = JSON.stringify(profilPropre(o.p)), avant = JSON.stringify(a.p) + a.veut + sa.format;
-      a.vu = Date.now(); a.parti = false; a.p = JSON.parse(p); a.veut = entier(o.veut, 0, 1e6) ? o.veut : 0; sa.erreur = null;
+      const a = sa.autre, etait = connu && !a.parti && Date.now() - a.vu < ABSENT, p = JSON.stringify(profilPropre(o.p)), avant = JSON.stringify(a.p) + a.veut + sa.format + !!a.pause;
+      a.vu = Date.now(); a.parti = false; a.p = JSON.parse(p); a.veut = entier(o.veut, 0, 1e6) ? o.veut : 0; a.pause = o.z === 1; sa.erreur = null;
       if (sa.role === 1) {
         if (!S.MATCH.formats[o.f]) { erreur('version'); return; }
         sa.format = o.f;
@@ -165,7 +165,7 @@
       } else lancerSiDeux();
       if (o.no === sa.no && sa.no && entier(o.n, 0, MAX) && o.n < sa.journal.length) coups(o.n);
       if (!etait) battre();
-      if (!etait || avant !== p + a.veut + sa.format) { garder(); dire(); }
+      if (!etait || avant !== p + a.veut + sa.format + a.pause) { garder(); dire(); }
       return;
     }
 
@@ -226,6 +226,7 @@
     },
     pret() { if (!sa) return; sa.veut = sa.no + 1; garder(); if (sa.role === 0) lancerSiDeux(); battre(); dire(); },
     quitter() { if (!sa) return; const f = envoyer({ t: 'x' }), l = liens, i = bat; liens = []; clearInterval(i); jeton++; sa = null; attentes = []; garder(); const fin = () => setTimeout(() => l.forEach(x => x.fermer()), 300); f.then(fin, fin); },
+    pause(b) { if (enPause !== !!b) { enPause = !!b; battre(); } },
     lien: () => sa ? location.origin + location.pathname + '?salon=' + sa.code : '',
     partie: partie, get vue() { return vue(); },
     ecouter(f) { ecoutes.push(f); return () => { const i = ecoutes.indexOf(f); if (i >= 0) ecoutes.splice(i, 1); }; }

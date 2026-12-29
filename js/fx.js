@@ -35,6 +35,13 @@
     anims.forEach(a => { try { if (k) { a.playbackRate = k; if (a.playState === 'paused') a.play(); } else a.pause(); } catch (e) { /* animation déjà finie */ } });
   }
 
+  // minuterie de secours : temps réel, mais figée pendant la pause
+  const secours = new Set();
+  function minuterie(f, ms) {
+    const c = { reste: ms, t: 0, id: 0, go() { c.t = now(); c.id = setTimeout(() => { secours.delete(c); f(); }, Math.max(0, c.reste)); }, stop() { clearTimeout(c.id); c.reste -= now() - c.t; }, fin() { clearTimeout(c.id); secours.delete(c); } };
+    secours.add(c); if (!gele) c.go(); return c;
+  }
+
   /* ---------- animation minutée ---------- */
   function anim(el, images, o) {
     o = Object.assign({ duration: 300, easing: doux, delay: 0, fill: 'both' }, o);
@@ -235,7 +242,8 @@
     bandeau: bandeau, but: but, rayons: rayons, secouer: secouer, vibrer: vibrer, claquer: claquer, punch: punch,
     vitesse: k => regler(() => { base = k; }),
     elan: k => { if (elan !== k) regler(() => { elan = k; }); },
-    geler: b => { if (gele !== b) regler(() => { gele = b; }); },
+    geler: b => { if (gele !== b) { regler(() => { gele = b; }); secours.forEach(c => (b ? c.stop() : c.go())); } },
+    minuterie: minuterie,
     get turbo() { return turbo; },
     set turbo(b) { turbo = !!b; if (turbo) { attentes.forEach(w => { clearTimeout(w.id); w.r(); }); attentes.clear(); } }
   };

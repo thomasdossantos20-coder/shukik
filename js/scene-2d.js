@@ -12,7 +12,7 @@
     const G = S.geo, ROWS = G.rows(), N = G.N(), RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none'; el.appendChild(cv);
     let W = 1, H = 1, ins = { top: 0, bottom: 0 }, view = 0, vk = 0, mode = 'off', speed = 1, clock = 0, poss = 0, cell = { row: 0, lane: 0 }, targets = [], cb = null, R = { x: 0, y: 0, w: 1, h: 1 };
-    const ball = { u: .5, v: .5, h: 0, s: 1, a: 0 }, from = { dice: null, ban: null, flash: 0, zone: -1 };
+    const ball = { u: .5, v: .5, h: 0, s: 1, a: 0 }, from = { dice: null, ban: null, flash: 0, zone: -1, tendu: -1 };
     // terrain normalisé : u 0..1 (gauche vers droite vue joueur 0), v 0..1 (ligne 2N en haut)
     function rect(c) {
       if (c.row === 0) return { u0: .38, u1: .62, v0: .5 - .4 / ROWS, v1: .5 + .4 / ROWS };
@@ -35,14 +35,15 @@
     function goalBox(c) { const b = box(c), top = b[1] + b[3] / 2 < R.y + R.h / 2, h = 18, w = b[2] * .62, x = b[0] + (b[2] - w) / 2, y = top ? R.y - h : R.y + R.h; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(x + w * i / 12, y); g.lineTo(x + w * i / 12, y + h); g.stroke(); } for (let i = 1; i < 3; i++) { g.beginPath(); g.moveTo(x, y + h * i / 3); g.lineTo(x + w, y + h * i / 3); g.stroke(); } g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x, y, w, h); }
     function draw() {
       layout(); g.fillStyle = '#2c7416'; g.fillRect(0, 0, W, H); const rh = R.h / ROWS;
-      for (let r = -Math.ceil(R.y / rh) - 1; r * rh + R.y < H; r++) { g.fillStyle = r & 1 ? '#46a32a' : '#3f9a26'; g.fillRect(0, R.y + r * rh, W / 2, rh + 1); g.fillStyle = r & 1 ? '#3f9a26' : '#46a32a'; g.fillRect(W / 2, R.y + r * rh, W / 2, rh + 1); }
-      for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => { const c = { row: r, lane: l }; if (G.isFreeKick(c, 0) || G.isFreeKick(c, 1)) { const b = box(c); g.fillStyle = 'rgba(243,154,45,.82)'; g.fillRect(b[0], b[1], b[2], b[3]); } });
+      for (let r = -Math.ceil(R.y / rh) - 1; r * rh + R.y < H; r++) { g.fillStyle = r & 1 ? '#55aa2b' : '#378a22'; g.fillRect(0, R.y + r * rh, W / 2, rh + 1); g.fillStyle = r & 1 ? '#378a22' : '#55aa2b'; g.fillRect(W / 2, R.y + r * rh, W / 2, rh + 1); }
+      for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => { const c = { row: r, lane: l }; if (G.isFreeKick(c, 0) || G.isFreeKick(c, 1)) { const b = box(c); g.save(); g.beginPath(); g.rect(b[0], b[1], b[2], b[3]); g.clip(); g.fillStyle = 'rgba(226,190,40,.26)'; g.fillRect(b[0], b[1], b[2], b[3]); g.strokeStyle = 'rgba(255,196,44,.85)'; g.lineWidth = 6; g.beginPath(); for (let k = Math.floor((b[0] + b[1]) / 26) * 26; k < b[0] + b[2] + b[1] + b[3]; k += 26) { g.moveTo(k - b[1] - b[3], b[1] + b[3]); g.lineTo(k - b[1], b[1]); } g.stroke(); g.restore(); } });
       const zf = S.BOARD.freeKickRows + 1; // zone de coup franc : une seule zone, sans ligne à l'intérieur
       g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for (let r = zf; r <= ROWS - zf; r++) { g.beginPath(); g.moveTo(R.x, R.y + r * rh); g.lineTo(R.x + R.w, R.y + r * rh); g.stroke(); }
       g.beginPath(); g.moveTo(R.x + R.w / 2, R.y + zf * rh); g.lineTo(R.x + R.w / 2, R.y + R.h - zf * rh); g.stroke();
       g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.strokeRect(R.x, R.y, R.w, R.h); g.beginPath(); g.moveTo(R.x, R.y + R.h / 2); g.lineTo(R.x + R.w, R.y + R.h / 2); g.stroke(); g.beginPath(); g.arc(R.x + R.w / 2, R.y + R.h / 2, Math.min(R.w * .13, rh * .8), 0, TAU); g.stroke();
       const a = { row: ROWS, lane: 0 }, b = { row: 1, lane: 0 }; zoneText(a, !flip()); zoneText(b, flip()); goalBox(a); goalBox(b);
       if (from.zone >= 0) { const z = box({ row: G.goalRow(from.zone), lane: 0 }); g.fillStyle = 'rgba(255,255,255,' + (.5 * Math.abs(Math.sin(clock * 12))) + ')'; g.fillRect(z[0], z[1], z[2], z[3]); }
+      if (from.tendu >= 0) { const z = box({ row: G.goalRow(from.tendu), lane: 0 }), k = .5 + .5 * Math.sin(clock * (RM ? 0 : 6.5)); g.strokeStyle = C.noir; g.lineWidth = 9; g.strokeRect(z[0], z[1], z[2], z[3]); g.strokeStyle = 'rgba(255,' + Math.round(255 - 40 * k) + ',' + Math.round(255 - 180 * k) + ',' + (.5 + .5 * k) + ')'; g.lineWidth = 5; g.strokeRect(z[0], z[1], z[2], z[3]); }
       const m = mid(cell), dir = poss === 0 ? -1 : 1, sx = m.u > .55 ? -1 : 1, cy = v => clamp(v, .06, .94);
       const home = [[m.u - .085 * sx, cy(m.v - dir * .02)], [.5 + sx * .27, cy(m.v + dir * .13)], [.5 - sx * .12, cy(m.v - dir * .17)]], away = [[m.u + .09 * sx, cy(m.v + dir * .085)], [.5 - sx * .3, cy(m.v + dir * .20)], [.5 + sx * .1, cy(m.v + dir * .24)]];
       if (!pos.length) for (let i = 0; i < 6; i++) pos.push([.5, .5]);
@@ -52,19 +53,19 @@
       const bx = X(ball.u), by = Y(ball.v), br = clamp(R.w * .034, 10, 19); if (!targets.some(c => c.row === cell.row && c.lane === cell.lane)) { g.strokeStyle = poss ? C.bleu : '#fff'; g.lineWidth = 4; g.beginPath(); g.ellipse(bx, by + br * .3, br * 1.7, br * 1.25, 0, 0, TAU); g.stroke(); }
       g.fillStyle = 'rgba(0,30,0,.35)'; g.beginPath(); g.ellipse(bx, by + br * .7, br * .9, br * .4, 0, 0, TAU); g.fill(); drawBall(bx, by - ball.h * rh, br * ball.s * (1 + ball.h * .25), ball.a);
       const midY = R.y + R.h * .5;
-      if (from.dice) { const d = from.dice, s = clamp(Math.min(W, R.h) * .17, 44, 92), n = d.v.length, gap = s * 1.35; g.fillStyle = 'rgba(10,10,12,.72)'; g.beginPath(); g.moveTo(0, midY - s * .95); g.lineTo(W, midY - s * 1.15); g.lineTo(W, midY + s * .95); g.lineTo(0, midY + s * 1.15); g.fill(); d.v.forEach((v, i) => { const last = i === n - 1, x = W / 2 + (i - (n - 1) / 2) * gap + (last ? s * .35 : -s * .15), k = d.k, sh = k < 1 ? 1 + Math.floor(Math.abs(Math.sin(k * 40 + i * 3)) * 5.99) : v; die(x, midY - Math.abs(Math.cos(k * 9)) * (1 - k) * s, s, sh, last, (1 - k) * 9 * (i & 1 ? -1 : 1) + (i - 1) * .06); }); }
+      if (from.dice) { const d = from.dice, s = clamp(Math.min(W, R.h) * .17, 44, 92), n = d.v.length, gap = s * 1.35; g.fillStyle = 'rgba(10,10,12,.72)'; g.beginPath(); g.moveTo(0, midY - s * .95); g.lineTo(W, midY - s * 1.15); g.lineTo(W, midY + s * .95); g.lineTo(0, midY + s * 1.15); g.fill(); d.v.forEach((v, i) => { const last = i === n - 1, x = W / 2 + (i - (n - 1) / 2) * gap + (last ? s * .35 : -s * .15), k = last ? clamp((d.t - d.g0) / (d.tG - d.g0), 0, 1) : Math.min(1, d.t); if (last && !k) return; const sh = k < 1 ? 1 + Math.floor(Math.abs(Math.sin(k * 40 + i * 3)) * 5.99) : v; die(x, midY - Math.abs(Math.cos(k * 9)) * (1 - k) * s, s, sh, last ? !d.p : !!d.p, (1 - k) * 9 * (i & 1 ? -1 : 1) + (i - 1) * .06); }); }
       if (from.ban) { const n = from.ban, k = outC(Math.min(1, n.t * 5)), s = clamp(W * .2, 54, 130), y = midY; g.save(); g.translate(0, y); g.transform(1, -.1, 0, 1, 0, W * .05); g.fillStyle = C.noir; g.fillRect(0, -s * .72, W * k, s * 1.44); g.fillStyle = n.c || C.rouge; g.fillRect(0, -s * .6, W * k, s * 1.2); g.globalAlpha = k; let q = s; g.font = F(q); q *= Math.min(1, W * .88 / g.measureText(n.txt).width); g.font = F(q); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = n.ink || '#fff'; g.fillText(n.txt, W / 2 - (1 - k) * 80, q * .06); g.restore(); }
       if (from.flash > 0 && !RM) { g.fillStyle = 'rgba(255,255,255,' + from.flash * .7 + ')'; g.fillRect(0, 0, W, H); }
     }
-    const pos = []; let snap = true, kf = .1, tweens = [], raf = 0, last = 0, lastReal = 0, busy = null, queue = [], gen = 0;
+    const pos = []; let gele = false, snap = true, kf = .1, tweens = [], raf = 0, last = 0, lastReal = 0, busy = null, queue = [], gen = 0;
     function T(d, fn, e) { if (asleep()) { fn && fn(1); return Promise.resolve(); } const my = gen; if (RM) d *= .6; return new Promise(r => { tweens.push({ t: 0, d: Math.max(.001, d), fn: fn, e: e, r: r, g: my }); }); }
     const asleep = () => mode === 'off' || document.hidden || flushing; let flushing = false;
     function step(dt) { clock += dt; kf = 1 - Math.exp(-dt * 7); const L = tweens; tweens = []; L.forEach(w => { if (w.g !== gen) return w.r(); w.t += dt; const k = Math.min(1, w.t / w.d); if (w.fn) w.fn(w.e ? w.e(k) : k); if (k >= 1) w.r(); else tweens.push(w); }); if (from.ban) from.ban.t += dt; from.flash = Math.max(0, from.flash - dt * 6); vk += (view - vk) * (1 - Math.exp(-dt * 14)); }
-    function loop(n) { raf = 0; if (mode === 'off' || document.hidden) return; raf = requestAnimationFrame(loop); const dt = Math.min(.1, (n - last) / 1000) * speed; last = n; lastReal = performance.now(); step(dt); draw(); }
-    function start() { if (!raf && mode !== 'off' && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } }
-    const dog = setInterval(() => { const n = performance.now(); if (busy && n - lastReal > 450) { step(Math.min(1.2, (n - Math.max(last, lastReal)) / 1000) * speed); last = n; } }, 300);
+    function loop(n) { raf = 0; if (mode === 'off' || gele || document.hidden) return; raf = requestAnimationFrame(loop); const dt = Math.min(.1, (n - last) / 1000) * speed; last = n; lastReal = performance.now(); step(dt); draw(); }
+    function start() { if (!raf && mode !== 'off' && !gele && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+    const dog = setInterval(() => { const n = performance.now(); if (busy && !gele && n - lastReal > 450) { step(Math.min(1.2, (n - Math.max(last, lastReal)) / 1000) * speed); last = n; } }, 300);
     const flush = () => { flushing = true; const L = tweens; tweens = []; L.forEach(w => { if (w.fn) w.fn(1); w.r(); }); };
-    const onVis = () => { if (document.hidden) { if (busy) flush(); } else start(); }; document.addEventListener('visibilitychange', onVis);
+    const onVis = () => { if (document.hidden) { if (busy && !gele) flush(); } else start(); }; document.addEventListener('visibilitychange', onVis);
     const ro = window.ResizeObserver ? new ResizeObserver(() => { if (mode !== 'off') draw(); }) : null; if (ro) ro.observe(el);
 
     const place = () => { const m = mid(cell); ball.u = m.u; ball.v = m.v; ball.h = 0; ball.s = 1; };
@@ -96,7 +97,7 @@
       cornerWon: async e => { if (e.how !== 'card') { await strike(e.player, .2); cue('arret'); } from.dice = null; poss = e.player; cell = { row: G.goalRow(e.player), lane: 0 }; place(); await ban('CORNER !', .8, '#ff7a1e'); },
       cornerPlaced: async e => { poss = e.player; await fly(e.ball, .6, .45); },
       diceReady: async e => { from.dice = null; poss = e.attacker; if (e.kind === 'shootout') { cell = { row: G.goalRow(e.attacker), lane: 0 }; place(); } await ban(e.kind === 'freekick' ? 'COUP FRANC !' : e.kind === 'penalty' ? 'PENALTY !' : 'TIR AU BUT !', .85, '#372d35'); },
-      dice: async e => { cue('des'); const d = from.dice = { v: e.attack.concat([e.defense]), k: 0 }; await T(1.1, k => { d.k = k; }); d.k = 1; await T(.7); },
+      dice: async e => { cue('des'); const tG = e.attackTotal > 6 ? 1.3 : 1.95, d = from.dice = { v: e.attack.concat([e.defense]), p: e.attacker, t: 0, tG: tG, g0: tG - 1.08 }; let vu = 0; await T(tG, k => { d.t = k * tG; if (vu < 1 && d.t >= d.g0) { vu = 1; cue('des'); } if (vu < 2 && d.t >= 1) { vu = 2; cue('de-tireur'); } }); d.t = tG; cue('de-gardien'); await T(.36); },
       yellow: async () => { await arbitrer('jaune', 'carton', 'CARTON JAUNE', .95, '#ffd900', C.encre); }, red: async () => { await arbitrer('rouge', 'carton', 'CARTON ROUGE', 1.05, C.rouge); },
       halfEnd: async e => { await arbitrer('fin', 'sifflet', e.half === 1 ? 'MI-TEMPS' : 'COUP DE SIFFLET', 1.1, C.noir); },
       shootoutStart: async () => { await ban('TIRS AU BUT', 1, C.noir); },
@@ -105,8 +106,8 @@
     };
     function pump() {
       if (busy || !queue.length) return; const it = queue.shift(); flushing = false; let done = false; const me = busy = {};
-      const fin = () => { if (done) return; done = true; clearTimeout(tm); if (busy === me) busy = null; flushing = false; it.res(); pump(); };
-      me.fin = fin; const tm = setTimeout(() => { flush(); setTimeout(fin, 60); }, 4200 / speed + 600); Promise.resolve().then(() => E[it.ev.type](it.ev)).catch(e => console.warn('Scène 2D', e)).then(fin);
+      const fin = () => { if (done) return; done = true; tm.fin(); if (busy === me) busy = null; flushing = false; it.res(); pump(); };
+      me.fin = fin; const tm = S.FX.minuterie(() => { flush(); S.FX.minuterie(fin, 60); }, 4200 / speed + 600); Promise.resolve().then(() => E[it.ev.type](it.ev)).catch(e => console.warn('Scène 2D', e)).then(fin);
     }
     let down = null;
     const pick = (x, y) => { const b = el.getBoundingClientRect(); x -= b.left; y -= b.top; let best = null, bd = 24; targets.forEach(c => { const q = box(c), d = Math.hypot(Math.max(q[0] - x, 0, x - q[0] - q[2]), Math.max(q[1] - y, 0, y - q[1] - q[3])); if (d < bd) { bd = d; best = c; } }); return best; };
@@ -120,8 +121,9 @@
       setView(p) { view = p ? 1 : 0; if (RM || asleep()) vk = view; return new Promise(r => setTimeout(r, 200)); },
       setInsets(i) { ins = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; },
       setTargets(c, f) { targets = (c || []).map(x => ({ row: x.row, lane: x.lane })); cb = f; from.dice = null; }, clearTargets() { targets = []; cb = null; cv.style.cursor = ''; },
-      setPossession(p) { poss = p ? 1 : 0; }, play(ev) { return new Promise(r => { if (!ev || !E[ev.type]) return r(); queue.push({ ev: ev, res: r }); pump(); }); },
+      setPossession(p) { poss = p ? 1 : 0; }, tension(p) { from.tendu = p == null ? -1 : p; }, play(ev) { return new Promise(r => { if (!ev || !E[ev.type]) return r(); queue.push({ ev: ev, res: r }); pump(); }); },
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
+      geler(b) { if (gele === !!b) return; gele = !!b; if (gele) { if (raf) cancelAnimationFrame(raf); raf = 0; } else { last = lastReal = performance.now(); start(); } },
       destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); Object.keys(L).forEach(k => el.removeEventListener(k, L[k])); cv.remove(); if (arbitre) arbitre.retirer(); },
       _dbg: { step(dt) { step(dt); draw(); }, stepOnly: step, manual(on) { if (on && raf) { cancelAnimationFrame(raf); raf = 0; } else start(); }, canvas: cv, over: cv, info: () => ({}), dice: () => from.dice ? from.dice.v : [], view: () => '2d', busy: () => !!busy, cell: c => { const q = box(c), b = el.getBoundingClientRect(); return [q[0] + q[2] / 2 + b.left, q[1] + q[3] / 2 + b.top]; } }
     };

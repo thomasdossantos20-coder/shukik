@@ -43,7 +43,7 @@
         bande(g, x, y, a, 200 + R() * 330, 15 + R() * 27, R, .022);
       }
     });
-    const ng = new T.PlaneGeometry(380, 380).rotateX(Math.PI / 2), nm = new T.MeshBasicMaterial({ map: nappe, transparent: true, depthWrite: false, side: T.DoubleSide });
+    const ng = new T.PlaneGeometry(380, 380).rotateX(Math.PI / 2), nm = new T.MeshBasicMaterial({ map: nappe, transparent: true, depthWrite: false }); // une seule face, tournée vers le sol : la caméra du plateau passe parfois au-dessus
     nm.onBeforeCompile = s => { // bords nets même de très près, fondus au loin
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
         vec4 nu = texture2D(map, vMapUv); float f = max(fwidth(nu.a), .02) * 1.2, l = length(vMapUv - .5) * 2.;

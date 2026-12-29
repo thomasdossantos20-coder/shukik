@@ -457,41 +457,18 @@
       m.renderOrder = -10; m.position.y = -6; scene.add(m);
     })();
 
-    const chalk = new T.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    // herbe, craie, ombres et touffes : js/pelouse.js
+    const pelouse = S.Pelouse.creer(T, { cv: cv, seeded: seeded, W: W, L: L, D: D, ZW: ZW, ZF: S.BOARD.freeKickRows + 1, MX: MX, MZ: MZ, scene: scene });
     let zoneMats = [];
     (function pitch() {
-      const gw = W + 2 * MX + 4, gl = L + 2 * MZ + 8 * D;
-      const tex = cv(256, 1024, function (g, w, h) {
-        const X = x => (x + gw / 2) / gw * w, Z = z => (z + gl / 2) / gl * h;
-        g.fillStyle = '#3f9a26'; g.fillRect(0, 0, w, h);
-        for (let r = -6; r < ROWS + 6; r++) for (let l = -1; l < 1; l++) { // tonte en damier : lit les cases
-          g.fillStyle = ((r + l) & 1) ? '#58b532' : '#46a32a';
-          g.fillRect(Math.round(X(l < 0 ? -gw / 2 : 0)), Math.round(Z(-L / 2 + r * D)), w / 2 + 1, Math.ceil(D / gl * h) + 1);
-        }
-      });
-      const grain = cv(256, 256, function (g, w, h) { // brins d'herbe encrés, répétés
-        g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h); const R = seeded(77);
-        for (let i = 0; i < 1500; i++) {
-          const x = R() * w, y = R() * h, l = 9 + R() * 20, d = (R() - .5) * 7, q = R();
-          g.strokeStyle = q < .30 ? 'rgba(60,60,60,.60)' : q < .55 ? 'rgba(255,255,255,.75)' : 'rgba(165,165,165,.7)'; g.lineWidth = .8 + R() * 1.6;
-          for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { if (x + ox * w < -30 || x + ox * w > w + 30 || y + oy * h < -30 || y + oy * h > h + 30) continue; g.beginPath(); g.moveTo(x + ox * w, y + oy * h); g.lineTo(x + ox * w + d, y + oy * h - l); g.stroke(); }
-        }
-      }, { repeat: true });
-      const m = new T.MeshLambertMaterial({ map: tex });
-      m.onBeforeCompile = function (s) {
-        s.uniforms.uGrain = { value: grain };
-        s.vertexShader = 'varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = position.xz;');
-        s.fragmentShader = 'varying vec2 vG; uniform sampler2D uGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float gr = texture2D(uGrain, vG*vec2(.42,.34)).r; diffuseColor.rgb *= gr*1.85;');
-      };
-      const ground = new T.Mesh(new T.PlaneGeometry(gw, gl).rotateX(-Math.PI / 2), m); ground.receiveShadow = true; scene.add(ground);
       const far = new T.Mesh(new T.PlaneGeometry(260, 260).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#101a35' })); far.position.y = -.06; scene.add(far);
 
       // tracés à la craie : quads nets à toute distance
       const q = new Geo(), Y = .012, line = (x0, z0, x1, z1, w, c) => {
         const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2, ex = dx / l * w / 2, ez = dz / l * w / 2;
-        q.quad([x0 + nx - ex, Y, z0 + nz - ez], [x1 + nx + ex, Y, z1 + nz + ez], [x1 - nx + ex, Y, z1 - nz + ez], [x0 - nx - ex, Y, z0 - nz - ez], c || '#ffffff');
+        q.quad([x0 + nx - ex, Y, z0 + nz - ez], [x1 + nx + ex, Y, z1 + nz + ez], [x1 - nx + ex, Y, z1 - nz + ez], [x0 - nx - ex, Y, z0 - nz - ez], c || '#ffffff', [[0, 1], [1, 1], [1, 0], [0, 0]]);
       };
-      const arc = (cx, cz, r, a0, a1, w) => { const n = 40; for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), o = r + w / 2, k = r - w / 2; q.quad([cx + Math.cos(b) * k, Y, cz + Math.sin(b) * k], [cx + Math.cos(b) * o, Y, cz + Math.sin(b) * o], [cx + Math.cos(a) * o, Y, cz + Math.sin(a) * o], [cx + Math.cos(a) * k, Y, cz + Math.sin(a) * k], '#fff'); } };
+      const arc = (cx, cz, r, a0, a1, w) => { const n = 40; for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), o = r + w / 2, k = r - w / 2; q.quad([cx + Math.cos(b) * k, Y, cz + Math.sin(b) * k], [cx + Math.cos(b) * o, Y, cz + Math.sin(b) * o], [cx + Math.cos(a) * o, Y, cz + Math.sin(a) * o], [cx + Math.cos(a) * k, Y, cz + Math.sin(a) * k], '#fff', [[0, 0], [0, 1], [1, 1], [1, 0]]); } };
       const TH = .17, th = .11, soft = '#dff3d2';
       const ZF = S.BOARD.freeKickRows + 1; // profondeur de la zone de coup franc, ligne de la surface comprise
       for (let r = ZF + 1; r < ROWS - ZF; r++) if (r !== N) line(-W / 2, L / 2 - r * D, W / 2, L / 2 - r * D, th, soft);
@@ -505,7 +482,7 @@
         line(-W / 2, z - s * ZF * D, W / 2, z - s * ZF * D, TH, '#ffffff'); // bord de la zone de coup franc
         [-1, 1].forEach(k => { const a = s > 0 ? (k > 0 ? Math.PI : 1.5 * Math.PI) : (k > 0 ? Math.PI / 2 : 0); arc(k * W / 2, z, 1.2, a, a + Math.PI / 2, .13); });
       });
-      const lines = new T.Mesh(q.build(), chalk); lines.receiveShadow = false; lines.renderOrder = 2; scene.add(lines);
+      const lines = new T.Mesh(q.build(), pelouse.craie); lines.receiveShadow = true; lines.renderOrder = 2; scene.add(lines);
 
       // SHUKIK-ZONE : une par camp, lisible par celui qui l'attaque
       const zt = cv(1024, Math.round(1024 * D / ZW), function (g, w, h) {
@@ -519,8 +496,8 @@
       }, { font: true });
       [0, 1].forEach(p => {
         const z = S.geo.zoneOf(1 - p), c = cellPos(z), r = cellRect(z);
-        const mt = new T.MeshBasicMaterial({ map: zt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
-        const mm = new T.Mesh(new T.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mt); mm.position.set(c.x, .008, c.z); mm.rotation.y = p ? Math.PI : 0; mm.renderOrder = 1; scene.add(mm); zoneMats.push(mt);
+        const mt = pelouse.encrer(new T.MeshLambertMaterial({ map: zt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }), 'peint');
+        const mm = new T.Mesh(new T.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mt); mm.position.set(c.x, .008, c.z); mm.rotation.y = p ? Math.PI : 0; mm.renderOrder = 1; mm.receiveShadow = true; scene.add(mm); zoneMats.push(mt);
       });
       // zone de coup franc : un seul aplat autour de la surface, coins compris
       const ft = cv(128, 128, function (g) { g.fillStyle = 'rgba(247,160,45,.60)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,205,110,.42)'; g.lineWidth = 15; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 64 - 20, 148); g.lineTo(i * 64 + 148 - 20, -20); g.stroke(); } }, { repeat: true });
@@ -529,7 +506,7 @@
         const c = { row: r, lane: l }; if (!S.geo.isFreeKick(c, 0) && !S.geo.isFreeKick(c, 1)) return; const k = cellRect(c), y = .006, u = 1 / 2.6;
         fq.quad([k.x0, y, k.z1], [k.x1, y, k.z1], [k.x1, y, k.z0], [k.x0, y, k.z0], '#fff', [[k.x0 * u, -k.z1 * u], [k.x1 * u, -k.z1 * u], [k.x1 * u, -k.z0 * u], [k.x0 * u, -k.z0 * u]]);
       });
-      if (fq.p.length) { const fm = new T.Mesh(fq.build(), new T.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); fm.renderOrder = 1; scene.add(fm); }
+      if (fq.p.length) { const fm = new T.Mesh(fq.build(), pelouse.encrer(new T.MeshLambertMaterial({ map: ft, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'peint')); fm.renderOrder = 1; fm.receiveShadow = true; scene.add(fm); }
     })();
 
     /* ---- buts ---- */
@@ -594,6 +571,7 @@
       }
       lumPublic += ((view === 'board' ? .5 : 1) - lumPublic) * (1 - Math.exp(-dt * 4));
       if (stade) stade.maj(lumPublic);
+      pelouse.maj(cam, view === 'board' ? 1 : 0);
       if (publicStade) publicStade.maj(clock, joie, peine, cam.projectionMatrix.elements[5] * CHh * dpr / 2, lumPublic);
     }
 
@@ -690,8 +668,6 @@
       for (let i = 0; i < NS; i++) { const f = shards[i]; if (f.l > 0) { on = true; f.l -= dt; f.v.y -= 9 * dt; f.p.addScaledVector(f.v, dt); _q.setFromUnitVectors(_a.set(0, 1, 0), _b.copy(f.v).normalize()); const k = f.l / f.m; _m.compose(f.p, _q, _c.set(k, clamp(f.v.length() * .12, .3, 1.8) * k, k)); } else _m.makeScale(0, 0, 0); shM.setMatrixAt(i, _m); }
       if (on || shM.visible) shM.instanceMatrix.needsUpdate = true; shM.visible = on;
     }
-    const NT = 1300, tuft = new T.InstancedMesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-.022, 0, 0, .022, 0, 0, .03, .17, 0], 3)), new T.MeshBasicMaterial({ side: T.DoubleSide }), NT); tuft.frustumCulled = false; tuft.visible = false; scene.add(tuft);
-    (function () { const cs = ['#2c7416', '#3f9a26', '#58b532', '#6cc43c', '#245f12']; for (let i = 0; i < NT; i++) { const r = Math.sqrt(Math.random()) * 9.5, a = Math.random() * TAU; _q.setFromEuler(_e.set(rnd(-.4, .4), rnd(0, 6), rnd(-.5, .5))); _m.compose(_a.set(Math.cos(a) * r, 0, Math.sin(a) * r), _q, _c.set(1, rnd(.45, 1.15), 1)); tuft.setMatrixAt(i, _m); tuft.setColorAt(i, new T.Color(cs[i % cs.length])); } })();
 
     /* ---- effectifs ---- */
     const teams = [
@@ -856,7 +832,7 @@
     // retour à la vue plateau (fluide, sans bloquer le jeu)
     function goBoard(dur) {
       if (shot || view !== 'board') { shot = null; hold = null; celeb = null; }
-      if (arbitre) arbitre.cacher(); view = 'board'; hideDice(); hideProps(); trail.on = false; ref.vis = lines.vis = false; tuft.visible = false; exciteTo = .12; heureux = -1;
+      if (arbitre) arbitre.cacher(); view = 'board'; hideDice(); hideProps(); trail.on = false; ref.vis = lines.vis = false; pelouse.voir(false); exciteTo = .12; heureux = -1;
       fx.forEach(f => { if (f.k === 'radial' || f.k === 'streak') f.off = true; });
       players.forEach(c => { c.joy(false); c.vis = true; c.auto = true; c.loop = null; c.air = false; c.y = 0; c.k = 1; c.ph = Math.random() * 6; });
       ball.vis = true; ball.follow = null; ball.rTo = BRB; charKTo = CH * 1.35; ball.spin.set(0, 0, 0);
@@ -915,7 +891,7 @@
       };
     }
     function cine(x, z, r) { // passe en échelle cinéma ; centre d'intérêt en monde
-      if (arbitre) arbitre.cacher(); view = 'cine'; glide = null; charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; hold = null; hideDice(); hideProps(); tuft.visible = quality < 3; tuft.position.set(x, 0, z); focus.set(x, 0, z); focusR = r || 13;
+      if (arbitre) arbitre.cacher(); view = 'cine'; glide = null; charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; hold = null; hideDice(); hideProps(); pelouse.voir(quality < 3); pelouse.densite(quality > 1 ? .5 : 1); focus.set(x, 0, z); focusR = r || 13;
       ref.vis = lines.vis = false; players.forEach(c => { c.joy(false); c.auto = false; c.vis = false; c.loop = null; c.air = false; c.y = 0; c.k = 1; });
     }
     const focus = v3(); let focusR = 13;
@@ -1013,7 +989,7 @@
       st.joy(true); mates.forEach(m => m.joy(true)); let x = sd * 1.2, z = 11; const vx = Math.sin(ang), vz = Math.cos(ang), yaw = ang;
       F.put(st, x, z, yaw); mates.forEach((m, i) => { actor(m, loopRun(F.s * vx * 5.4, F.s * vz * 5.4, { aR: [150, 30, 20], aL: [150, 30, 20], sp: 6 })); F.put(m, x + (i ? 2.1 : -2.1) * vz - vx * (3.2 + i), z - (i ? 2.1 : -2.1) * vx - vz * (3.2 + i), yaw); });
       s.d.forEach((c, i) => F.put(c, [-6, 5.4, -2.6][i], [6.4, 5.2, 3][i], [.4, -.3, 0][i])); F.put(s.gk, 0, .7, 0); s.gk.y = 0; s.gk.air = false; s.gk.loop = loopOf(() => POSE.sad); setPose(s.gk, POSE.sad);
-      const q = F.v(x, 0, z); focus.copy(q); tuft.position.copy(q);
+      const q = F.v(x, 0, z); focus.copy(q);
       confetti(F.v(x, 5, z + 1), 80, 4.5, 6); exciteTo = 1;
       const a0 = -sd * .62, a1 = v === 3 ? 0 : sd * .38, dur = (v === 3 ? 1.95 : 1.45) * DUR, low = v === 1 ? .55 : v === 3 ? .42 : .62, rad = v === 1 ? 3.5 : v === 3 ? 5 : 3.9;
       F.cam(t => { const k = outC(Math.min(1, t / 1.9)), a = yaw + lerp(a0, a1, k), X = F.lx({ x: st.x }), Z = F.lz({ z: st.z }), y = v === 1 ? 1.05 : v === 3 ? 1.3 + st.y * .5 : 1.62 + st.y * .7; return { p: [X + Math.sin(a) * (rad - k * .5), low + k * .25, Z + Math.cos(a) * (rad - k * .5)], t: [X - vx * .3, y, Z - vz * .3], hf: 40, vf: 42, roll: sd * 5 * (1 - k) }; }, 0);
@@ -1246,7 +1222,7 @@
     /* ---- décor du menu : une passe à cinq dans le rond central ---- */
     let rondo = 0, rt = 0; const RON = [];
     function menuStart() {
-      setPawns(null); if (arbitre) arbitre.cacher(); hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; heureux = -1; tuft.visible = true; tuft.position.set(0, 0, 0); focus.set(0, 0, 0); focusR = 11;
+      setPawns(null); if (arbitre) arbitre.cacher(); hold = null; shot = null; view = 'menu'; hideDice(); hideProps(); charK = charKTo = CH; ball.r = ball.rTo = BR; ball.follow = null; ball.vis = true; trail.on = false; ref.vis = lines.vis = false; exciteTo = .3; heureux = -1; pelouse.voir(true); focus.set(0, 0, 0); focusR = 11;
       RON.length = 0;[teams[0][0], teams[1][0], teams[0][1], teams[1][1], teams[0][2]].forEach((c, i) => { const a = i / 5 * TAU; actor(c, loopOf(idlePose)); c.air = false; c.y = 0; c.x = Math.sin(a) * 4.6; c.z = Math.cos(a) * 4.6; c.yaw = a + Math.PI; RON.push(c); });
       teams[1][2].vis = keepers[0].vis = keepers[1].vis = false; rondo = 0; rt = 0; setCam(null, 0);
     }

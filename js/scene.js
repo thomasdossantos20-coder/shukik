@@ -112,7 +112,8 @@
         s.uniforms.uThick = uThick;
         s.vertexShader = 'uniform float uThick;\n' + s.vertexShader.replace('#include <begin_vertex>',
           'float oD = clamp(length((modelViewMatrix * vec4(position,1.0)).xyz), 2.0, 80.0);\n' +
-          'vec3 transformed = position + normal * uThick * oD * ' + (k || 1).toFixed(3) + ' / max(0.001, length(modelMatrix[0].xyz));');
+          'float oV = clamp(.95 - normal.y * .42 + .38 * sin(position.y * 23. + position.x * 17.) * sin(position.z * 19. + position.y * 7.), .45, 1.7);\n' + // plein et délié : plus épais dessous
+          'vec3 transformed = position + normal * uThick * oV * oD * ' + (k || 1).toFixed(3) + ' / max(0.001, length(modelMatrix[0].xyz));');
       };
       m.customProgramCacheKey = function () { return 'ol' + (k || 1); };
       return m;
@@ -126,7 +127,7 @@
 
     /* ============ 2. GÉOMÉTRIE ============ */
     // Accumulateur : tubes et lofts, couleur par sommet, UV vers un atlas, poids d'os
-    function Geo() { this.p = []; this.n = []; this.c = []; this.u = []; this.si = []; this.sw = []; this.i = []; }
+    function Geo() { this.e = []; this.p = []; this.n = []; this.c = []; this.u = []; this.si = []; this.sw = []; this.i = []; }
     const _col = new T.Color();
     Geo.prototype.rings = function (R, seg, o) {
       // R : [{c:[x,y,z], u:[..], v:[..]}] ; point = c + u cosθ + v sinθ
@@ -152,6 +153,7 @@
         const q = at(j, i); nor(j, i, nn); if (flip) nn.negate();
         this.p.push(q.x, q.y, q.z); this.n.push(nn.x, nn.y, nn.z); this.c.push(cr, cg, cb);
         const uv = o.uv ? o.uv(1 - i / seg, j / (m - 1)) : [0.97, 0.03]; this.u.push(uv[0], uv[1]);
+        const en = o.enc ? o.enc(1 - i / seg, j / (m - 1)) : [.99, .01]; this.e.push(en[0], en[1]); // trait d'encre : js/encre.js
         const w = typeof o.bone === 'function' ? o.bone(q.y) : [o.bone || 0, 1, 0, 0];
         this.si.push(w[0], w[2], 0, 0); this.sw.push(w[1], w[3], 0, 0);
       }
@@ -199,7 +201,7 @@
     Geo.prototype.build = function (skin) {
       const g = new T.BufferGeometry(), f = (a, n) => new T.Float32BufferAttribute(a, n);
       g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('uv', f(this.u, 2));
-      if (skin) { g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', f(this.sw, 4)); }
+      if (skin) { g.setAttribute('aEncre', f(this.e, 2)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', f(this.sw, 4)); }
       g.setIndex(this.i); return g;
     };
 
@@ -265,22 +267,23 @@
     }
     const A = (x, y, w, h) => (u, v) => [(x + u * w) / 512, 1 - (y + (1 - v) * h) / 512];
 
+    const encre = S.Encre.planche(T, cv, seeded), E = S.Encre.zone;
     function makeChar(o) {
       const kit = KITS[o.kit], skin = o.skin, q = new Geo(), R = seeded(o.seed || 11), gk = o.kit === 'vert';
       const wT = y => y < 1.0 ? [0, 1, 0, 0] : y < 1.16 ? [0, 1 - (y - 1) / .16, 1, (y - 1) / .16] : y < 1.32 ? [1, 1 - (y - 1.16) / .16, 2, (y - 1.16) / .16] : [2, 1, 0, 0];
       // buste héroïque : épaules larges, taille fine
-      q.loft([[.855, .168, .128], [.90, .165, .122], [1.0, .150, .112], [1.10, .156, .114], [1.22, .182, .126], [1.34, .205, .134], [1.42, .196, .122], [1.475, .135, .095], [1.505, .078, .072], [1.507, .02, .02]], 18, { bone: wT, uv: A(0, 0, 512, 200) });
-      q.loft([[1.47, .058, .06, 0, -.004], [1.57, .052, .056, 0, .004]], 10, { bone: 3, color: skin });
+      q.loft([[.855, .168, .128], [.90, .165, .122], [1.0, .150, .112], [1.10, .156, .114], [1.22, .182, .126], [1.34, .205, .134], [1.42, .196, .122], [1.475, .135, .095], [1.505, .078, .072], [1.507, .02, .02]], 26, { bone: wT, uv: A(0, 0, 512, 200), enc: E('torse') });
+      q.loft([[1.46, .092, .070, 0, -.010], [1.49, .068, .064, 0, -.006], [1.53, .056, .060, 0, 0], [1.585, .053, .057, 0, .004]], 14, { bone: 3, color: skin, enc: E('bras') });
       // bassin
       q.loft([[.80, .03, .03], [.815, .13, .105], [.90, .162, .120], [.95, .15, .112]], 14, { bone: 0, color: kit.shorts || kit.base });
       // tête
       const H0 = 1.56;
-      q.loft([[H0 - .004, .012, .015, 0, .045], [H0 + .004, .034, .040, 0, .036], [H0 + .03, .056, .068, 0, .022], [H0 + .07, .073, .087, 0, .010], [H0 + .12, .081, .097, 0, .003], [H0 + .17, .083, .101, 0, 0], [H0 + .22, .074, .092, 0, -.003], [H0 + .26, .045, .058, 0, -.004], [H0 + .272, .008, .01, 0, -.004]], 18, { bone: 3, uv: A(0, 200, 512, 200) });
+      q.loft([[H0 - .004, .012, .015, 0, .045], [H0 + .004, .034, .040, 0, .036], [H0 + .03, .056, .068, 0, .022], [H0 + .07, .073, .087, 0, .010], [H0 + .12, .081, .097, 0, .003], [H0 + .17, .083, .101, 0, 0], [H0 + .22, .074, .092, 0, -.003], [H0 + .26, .045, .058, 0, -.004], [H0 + .272, .008, .01, 0, -.004]], 22, { bone: 3, uv: A(0, 200, 512, 200), enc: E('visage') });
       q.ball(-.083, H0 + .115, -.006, .014, .03, .02, { bone: 3, color: skin }, 6); q.ball(.083, H0 + .115, -.006, .014, .03, .02, { bone: 3, color: skin }, 6);
       q.tube([[0, H0 + .135, .094, .008], [0, H0 + .10, .116, .013], [0, H0 + .088, .098, .010]], 5, { bone: 3, color: skin });
       // cheveux
       const hc = o.hair, hy = H0 + .165;
-      q.loft([[H0 + .015, .050, .030, 0, -.052], [H0 + .06, .074, .052, 0, -.050], [H0 + .13, .090, .080, 0, -.034], [H0 + .19, .092, .098, 0, -.014], [H0 + .245, .076, .088, 0, -.006], [H0 + .285, .045, .052, 0, -.006], [H0 + .295, .006, .006, 0, -.006]], 12, { bone: 3, color: hc });
+      q.loft([[H0 + .015, .050, .030, 0, -.052], [H0 + .06, .074, .052, 0, -.050], [H0 + .13, .090, .080, 0, -.034], [H0 + .19, .092, .098, 0, -.014], [H0 + .245, .076, .088, 0, -.006], [H0 + .285, .045, .052, 0, -.006], [H0 + .295, .006, .006, 0, -.006]], 16, { bone: 3, color: hc, enc: E('meche') });
       if (o.style === 'boucles') {
         for (let i = 0; i < 40; i++) { const a = R() * TAU, e = R() * 1.45, x = Math.cos(a) * Math.cos(e), z = Math.sin(a) * Math.cos(e), y = Math.sin(e); if (z > .5 && y < .45) continue; q.ball(x * .098, hy + .01 + y * .125 - (z < -.3 ? .03 : 0), z * .104 - .008, .034, .034, .034, { bone: 3, color: hc }, 6); }
       } else {
@@ -291,23 +294,23 @@
           if (z > .30 && y < .42 || y < -.2 && z > -.1) continue;
           const bx = x * .082, by = hy + y * .118, bz = z * .094 - .008, ll = len * (.75 + R() * .6);
           const dx = x * .85 + (R() - .5) * .7, dy = y * .5 + (y > .75 ? .10 : -.42), dz = z * .8 - .12 + (R() - .5) * .6, dl = Math.hypot(dx, dy, dz) / ll;
-          q.tube([[bx - x * .02, by - y * .02, bz - z * .02, .032], [bx + dx / dl * .45, by + dy / dl * .45 + .008, bz + dz / dl * .45, .024], [bx + dx / dl, by + dy / dl - .012, bz + dz / dl, .002]], 5, { bone: 3, color: hc });
+          q.tube([[bx - x * .02, by - y * .02, bz - z * .02, .032], [bx + dx / dl * .45, by + dy / dl * .45 + .008, bz + dz / dl * .45, .024], [bx + dx / dl, by + dy / dl - .012, bz + dz / dl, .002]], 6, { bone: 3, color: hc, enc: E('meche') });
         }
         for (let i = 0; i < 6; i++) { // frange
           const x = -.062 + i * .025, s = (R() - .5) * .03;
-          q.tube([[x * .9, H0 + .255, .058, .026], [x * 1.12 + s * .5, H0 + .218, .106, .021], [x * 1.2 + s, H0 + .148 + R() * .022, .110, .002]], 5, { bone: 3, color: hc });
+          q.tube([[x * .9, H0 + .255, .058, .026], [x * 1.12 + s * .5, H0 + .218, .106, .021], [x * 1.2 + s, H0 + .148 + R() * .022, .110, .002]], 6, { bone: 3, color: hc, enc: E('meche') });
         }
       }
       // bras et jambes
       [[-1, 4, 10], [1, 7, 13]].forEach(function (s) {
         const x = s[0] * .215, b = s[1], h = s[2], lx = s[0] * .098;
         q.ball(x - s[0] * .012, 1.425, 0, .082, .078, .080, { bone: b, color: kit.base }, 10);
-        q.loft([[1.245, .080, .084, x], [1.30, .078, .082, x], [1.40, .074, .078, x], [1.44, .05, .05, x]], 10, { bone: b, color: kit.base });
-        q.loft([[1.222, .081, .085, x], [1.250, .083, .087, x]], 10, { bone: b, color: kit.trim });
+        q.loft([[1.245, .080, .084, x], [1.30, .079, .084, x], [1.37, .080, .084, x], [1.41, .074, .078, x], [1.44, .05, .05, x]], 14, { bone: b, color: kit.base, enc: E('manche') });
+        q.loft([[1.222, .083, .087, x], [1.252, .0835, .0875, x], [1.253, .078, .082, x]], 14, { bone: b, color: kit.trim });
         const arm = gk ? kit.base : skin;
-        q.loft([[1.12, .040, .042, x], [1.17, .046, .048, x], [1.23, .050, .054, x], [1.30, .046, .05, x]], 9, { bone: b, color: arm });
+        q.loft([[1.115, .037, .039, x], [1.14, .041, .044, x, .001], [1.175, .047, .054, x, .005], [1.21, .050, .060, x, .006], [1.25, .050, .056, x, .002], [1.30, .046, .05, x]], 13, { bone: b, color: arm, enc: E(gk ? 'manche' : 'bras') });
         q.ball(x, 1.14, 0, .041, .042, .043, { bone: b + 1, color: arm }, 8);
-        q.loft([[.895, .027, .024, x], [.94, .032, .029, x], [1.03, .045, .043, x], [1.10, .044, .044, x], [1.15, .037, .039, x]], 9, { bone: b + 1, color: arm });
+        q.loft([[.895, .027, .024, x], [.94, .031, .028, x], [.99, .038, .036, x], [1.045, .049, .046, x + s[0] * .003, .002], [1.095, .048, .047, x + s[0] * .002], [1.15, .037, .039, x]], 13, { bone: b + 1, color: arm, enc: E(gk ? 'manche' : 'avant') });
         if (o.band && s[0] < 0) q.loft([[.915, .036, .033, x], [.95, .038, .035, x]], 9, { bone: b + 1, color: '#fff' });
         if (gk) { // gros gants
           q.loft([[.885, .046, .044, x], [.945, .044, .042, x]], 9, { bone: b + 1, color: C.rouge });
@@ -315,20 +318,21 @@
           for (let f = 0; f < 4; f++) q.tube([[x - .042 + f * .028, .80, .008, .017], [x - .050 + f * .033, .745, .012, .019], [x - .052 + f * .034, .715, .014, .008]], 6, { bone: b + 2, color: '#f6f7fa' });
           q.tube([[x + -s[0] * .04, .845, .02, .017], [x + -s[0] * .078, .81, .034, .018], [x + -s[0] * .088, .79, .038, .006]], 6, { bone: b + 2, color: '#f6f7fa' });
         } else {
-          q.ball(x, .843, .008, .036, .046, .040, { bone: b + 2, color: skin }, 8);
+          q.ball(x, .848, .004, .031, .044, .040, { bone: b + 2, color: skin }, 9);
+          for (let f = 0; f < 4; f++) { const fz = -.026 + f * .019; q.tube([[x + s[0] * .012, .835, fz, .0125], [x + s[0] * .010, .806, fz + .002, .0135], [x - s[0] * .012, .794, fz + .003, .0125], [x - s[0] * .028, .812, fz + .003, .010], [x - s[0] * .028, .822, fz + .003, .002]], 6, { bone: b + 2, color: skin }); }
           q.tube([[x - s[0] * .02, .865, .025, .014], [x - s[0] * .03, .83, .042, .013], [x - s[0] * .022, .805, .04, .006]], 5, { bone: b + 2, color: skin });
         }
         // cuisse, short, genou, chaussette, crampons
-        q.loft([[.655, .112, .118, lx * 1.12], [.74, .106, .115, lx * 1.06], [.85, .094, .112, lx * .98], [.93, .078, .10, lx * .9], [.95, .02, .02, lx * .9]], 12, { bone: h, uv: A(0, 400, 300, 90) });
+        q.loft([[.655, .112, .118, lx * 1.12], [.74, .106, .115, lx * 1.06], [.85, .094, .112, lx * .98], [.93, .078, .10, lx * .9], [.95, .02, .02, lx * .9]], 18, { bone: h, uv: A(0, 400, 300, 90), enc: E('short') });
         q.loft([[.655, .112, .118, lx * 1.12], [.658, .06, .06, lx * 1.1]], 12, { bone: h, color: '#40465c' });
-        q.loft([[.49, .054, .058, lx], [.56, .062, .068, lx, .004], [.66, .076, .084, lx, .004], [.74, .082, .09, lx]], 11, { bone: h, color: skin });
+        q.loft([[.485, .051, .055, lx], [.52, .056, .061, lx, .004], [.555, .066, .074, lx + s[0] * -.004, .009], [.61, .073, .083, lx, .009], [.67, .080, .090, lx, .005], [.74, .084, .093, lx]], 15, { bone: h, color: skin, enc: E('cuisse') });
         q.ball(lx, .50, .010, .053, .058, .058, { bone: h + 1, color: skin }, 9);
         const so = kit.sock || kit.base;
         q.loft([[.40, .057, .060, lx, -.006], [.45, .054, .058, lx]], 11, { bone: h + 1, color: skin });
-        q.loft([[.09, .040, .043, lx, -.004], [.16, .043, .047, lx, -.006], [.27, .061, .068, lx, -.014], [.35, .064, .070, lx, -.012], [.425, .058, .062, lx, -.004], [.43, .045, .045, lx, -.004]], 11, { bone: h + 1, color: so });
-        [[.385, .064, .070], [.350, .068, .075]].forEach(r => q.loft([[r[0], r[1], r[2], lx, -.010], [r[0] + .017, r[1] - .001, r[2] - .001, lx, -.009]], 11, { bone: h + 1, color: kit.trim }));
+        q.loft([[.09, .040, .043, lx, -.004], [.16, .043, .047, lx, -.006], [.22, .051, .058, lx, -.011], [.285, .064, .074, lx, -.018], [.35, .066, .073, lx, -.014], [.425, .058, .062, lx, -.004], [.43, .045, .045, lx, -.004]], 15, { bone: h + 1, color: so, enc: E('bas') });
+        [[.385, .0665, .0735], [.350, .0695, .0775]].forEach(r => q.loft([[r[0], r[1], r[2], lx, -.0135], [r[0] + .017, r[1] - .001, r[2] - .001, lx, -.0115]], 15, { bone: h + 1, color: kit.trim }));
         q.ball(lx, .095, -.004, .043, .045, .046, { bone: h + 2, color: so }, 8);
-        q.rings([[-.075, .035, .020, .062], [-.066, .044, .038, .064], [-.02, .049, .052, .070], [.05, .049, .042, .058], [.11, .050, .032, .049], [.165, .038, .024, .042], [.19, .012, .010, .036]].map(r => ({ c: [lx, r[3], r[0]], u: [r[1], 0, 0], v: [0, r[2], 0] })), 10, { bone: h + 2, color: kit.shoe });
+        q.rings([[-.075, .035, .020, .062], [-.066, .044, .038, .064], [-.02, .049, .052, .070], [.05, .049, .042, .058], [.11, .050, .032, .049], [.165, .038, .024, .042], [.19, .012, .010, .036]].map(r => ({ c: [lx, r[3], r[0]], u: [r[1], 0, 0], v: [0, r[2], 0] })), 14, { bone: h + 2, color: kit.shoe, enc: E('crampon') });
         q.rings([[-.078, .030, .010, .026], [-.05, .046, .013, .026], [.08, .051, .013, .026], [.17, .034, .011, .028], [.195, .010, .006, .030]].map(r => ({ c: [lx, r[3], r[0]], u: [r[1], 0, 0], v: [0, r[2], 0] })), 8, { bone: h + 2, color: kit.shoe2 });
         [[-.028, -.05], [.028, -.05], [-.03, .05], [.03, .05], [-.02, .125], [.02, .125]].forEach(c => q.tube([[lx + c[0], .024, c[1], .011], [lx + c[0], .004, c[1], .007], [lx + c[0], .001, c[1], .001]], 5, { bone: h + 2, color: kit.shoe2 }));
       });
@@ -340,7 +344,7 @@
       b.head.rotation.order = 'YXZ';
       grp.updateMatrixWorld(true);
       const sk = new T.Skeleton(list);
-      const calm = atlas(kit, o.num, skin, hc), glad = o.team >= 0 ? atlas(kit, o.num, skin, hc, true) : calm, mat = toon({ map: calm, vertexColors: true });
+      const calm = atlas(kit, o.num, skin, hc), glad = o.team >= 0 ? atlas(kit, o.num, skin, hc, true) : calm, mat = S.Encre.habiller(toon({ map: calm, vertexColors: true }), encre);
       const m1 = new T.SkinnedMesh(geo, mat), m2 = new T.SkinnedMesh(geo, OL);
       m1.castShadow = true; m1.frustumCulled = m2.frustumCulled = false;
       grp.add(m1); grp.add(m2); m1.bind(sk); m2.bind(sk);

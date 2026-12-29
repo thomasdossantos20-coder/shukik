@@ -60,13 +60,15 @@
         vec3 en = texture2D(uEncre, vEnc).rgb, di = diffuseColor.rgb, vue = normalize(vViewPosition);
         float nl = dot(normal, directionalLights[0].direction) + (en.g - 1.) * .55, w = clamp(fwidth(nl) * .8, .008, .06);
         float a1 = smoothstep(.20 - w, .20 + w, nl), a2 = smoothstep(-.32 - w, -.32 + w, nl), clair = min(di.r, min(di.g, di.b));
-        vec3 omb = mix(vec3(.60, .47, .50), vec3(.60, .64, .84), smoothstep(.35, .8, clair));
+        vec3 omb = mix(vec3(.74, .60, .55), vec3(.74, .76, .85), smoothstep(.35, .8, clair)); // peau : l'ombre des avatars ; tissu blanc : gris froid
         vec3 co = mix(mix(di * omb * omb, di * omb, a2), di * 1.03, a1);
+        co = mix(di * mix(.88, 1., a1), co, en.b); // visage : les ombres sont déjà dans le dessin
+        float che = step(.752, vEnc.x) * step(.25, vEnc.y) * step(vEnc.y, .436); // cheveux : pas de hachures, liseré discret
         float ha = vRepos.x * 34. + vRepos.y * 62. + vRepos.z * 26., fi = fwidth(ha); // hachures à la limite de l'ombre
         float ep = .34 * (1. - a1) * smoothstep(-.30, .16, nl), tr = abs(fract(ha) - .5) * 2.;
-        co = mix(co, co * vec3(.16, .14, .22), (1. - smoothstep(ep - fi, ep + fi, tr)) * step(.02, ep) * smoothstep(.55, .22, fi) * .8 * en.b);
+        co = mix(co, co * vec3(.16, .14, .22), (1. - smoothstep(ep - fi, ep + fi, tr)) * step(.02, ep) * smoothstep(.55, .22, fi) * .8 * en.b * (1. - che));
         float bo = 1. - max(0., dot(normal, vue)); // liseré des projecteurs
-        co += vec3(1., .52, .18) * smoothstep(.60, .70, bo) * smoothstep(.05, .45, normal.y) * .30 * (1. - .6 * smoothstep(.4, .9, clair));
+        co += vec3(1., .52, .18) * smoothstep(.60, .70, bo) * smoothstep(.05, .45, normal.y) * (.30 - .24 * che) * (1. - .6 * smoothstep(.4, .9, clair));
         co *= mix(vec3(.05, .05, .09), vec3(1.), smoothstep(.18, .72, en.r));
         outgoingLight = co;
         #include <opaque_fragment>`);

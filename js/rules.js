@@ -40,7 +40,7 @@
     const G = S.geo, R = G.rows(), cw = 100, ch = 46, m = 26, W = cw * 2, H = R * ch;
     const y = function (row) { return m + (R - row) * ch; };
     const zw = 84, zx = 12 + (W - zw) / 2;
-    let s = '<rect x="12" y="' + m + '" width="' + W + '" height="' + H + '" class="herbe"/>';
+    let s = '<defs><pattern id="zcf" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#6fa62b"/><rect width="6" height="14" fill="#f3c02c"/></pattern></defs><rect x="12" y="' + m + '" width="' + W + '" height="' + H + '" class="herbe"/>';
     for (let r = 1; r <= R; r++) {
       [-1, 1].forEach(function (l) {
         const b = { row: r, lane: l }, x = 12 + (l < 0 ? 0 : cw), cf = G.isFreeKick(b, 0) || G.isFreeKick(b, 1);

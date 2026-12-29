@@ -473,8 +473,8 @@
         const mt = pelouse.encrer(new T.MeshLambertMaterial({ map: zt, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }), 'peint');
         const mm = new T.Mesh(new T.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mt); mm.position.set(c.x, .008, c.z); mm.rotation.y = p ? Math.PI : 0; mm.renderOrder = 1; mm.receiveShadow = true; scene.add(mm); zoneMats.push(mt);
       });
-      // zone de coup franc : un seul aplat autour de la surface, coins compris
-      const ft = cv(128, 128, function (g) { g.fillStyle = 'rgba(247,160,45,.60)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,205,110,.42)'; g.lineWidth = 15; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 64 - 20, 148); g.lineTo(i * 64 + 148 - 20, -20); g.stroke(); } }, { repeat: true });
+      // zone de coup franc : l'herbe, avec de larges rayures d'or, d'un seul tenant autour de la surface, coins compris
+      const ft = cv(128, 128, function (g) { g.fillStyle = 'rgba(226,190,40,.26)'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,196,44,.80)'; g.lineWidth = 17; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 64 - 20, 148); g.lineTo(i * 64 + 148 - 20, -20); g.stroke(); } }, { repeat: true });
       const fq = new Geo();
       for (let r = 1; r <= ROWS; r++) [-1, 1].forEach(l => {
         const c = { row: r, lane: l }; if (!S.geo.isFreeKick(c, 0) && !S.geo.isFreeKick(c, 1)) return; const k = cellRect(c), y = .006, u = 1 / 2.6;
@@ -608,7 +608,7 @@
       const pip = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] };
       const tx = (bg, ink) => cv(384, 256, function (c) { c.fillStyle = bg; c.fillRect(0, 0, 384, 256); vals.forEach((v, f) => { const x = f % 3 * 128 + 64, y = Math.floor(f / 3) * 128 + 64; pip[v].forEach(p => { c.fillStyle = v === 1 && bg === '#ffffff' ? C.rouge : ink; c.beginPath(); c.arc(x + p[0] * 31, y + p[1] * 31, v === 1 ? 22 : 14.5, 0, TAU); c.fill(); }); }); });
       const mw = toon({ map: tx('#ffffff', C.noir) }), mb = toon({ map: tx('#0a56d6', '#ffffff') });
-      return [mw, mw, mb].map(m => { const d = outlined(g, m, outlineMat(C.noir, 1.3)); d.visible = false; scene.add(d); return { g: d, on: false }; });
+      return [mw, mw, mb].map(m => { const d = outlined(g, m, outlineMat(C.noir, 1.3)); d.visible = false; scene.add(d); return { g: d, on: false, equipe: p => { d.body.material = p ? mb : mw; } }; });
     })();
     const DS = 1.15;
     function hideDice() { dice.forEach(d => { d.g.visible = false; }); }
@@ -654,10 +654,12 @@
     // l'avatar choisi par chaque camp entre sur le terrain ; un coéquipier qui porte déjà son numéro en change
     function joueurs(l) {
       teams.forEach((t, p) => {
+        t.sort((x, y) => x.rang - y.rang); // le match d'avant a pu changer l'ordre
         if (!l || !l[p] || !S.Avatar) return; const a = S.Avatar.propre(l[p]), cle = S.Avatar.cle(a); if (t[0].cle === cle) return; t[0].cle = cle; t[0].refaire({ av: a, num: a.num });
         t.slice(1).forEach((c, i) => { const base = teams0[p][i + 1], n = base === a.num ? 14 + i : base, v0 = avs0[p][i + 1], v = v0.coupe === a.coupe && v0.teinte === a.teinte ? Object.assign({}, v0, { coupe: a.coupe === 'courte' ? 'degrade' : 'courte', teinte: a.teinte === 'chatain' ? 'noir' : 'chatain' }) : v0; if (c.num !== n || c.o.av !== v) c.refaire({ num: n, av: v }); }); // ni le même numéro, ni la même tête
       });
     }
+    teams.forEach(t => t.forEach((c, i) => { c.rang = i; })); // rang 0 : le joueur à l'avatar
     const teams0 = teams.map(t => t.map(c => c.num)), avs0 = teams.map(t => t.map(c => c.o.av));
     ref.vis = lines.vis = false;
     ref.b.haR.add(props.yellow); ref.b.haR.add(props.red); lines.b.haR.add(props.flag);
@@ -764,6 +766,10 @@
       set(a[1], sx * W * .27, b.z + dir * D * .95); set(a[2], (b.x || -sx * 3) * .9 - sx * 2.2, b.z - dir * D * 1.35);
       set(d[0], b.x * .72 + sx * 1.7, b.z + dir * 2.9); set(d[1], sx * W * .36, b.z + dir * D * 1.75); set(d[2], -sx * W * .16, b.z + dir * D * 1.7);
       keepers.forEach((k, p) => { k.home.x = ballInZone(p) ? 3.1 : clamp(b.x * .18, -2.6, 2.6); k.home.z = (p === 0 ? 1 : -1) * (L / 2 - .75); });
+      if (ballInZone(1 - poss)) { // devant le but : un attaquant et un défenseur près de la balle, les autres autour de la surface
+        set(a[0], 2.7, b.z - dir * 1.5); set(a[1], 7.9, b.z + dir * .3); set(a[2], -7.6, b.z - dir * 3.4);
+        set(d[0], -3.4, b.z + dir * .4); set(d[1], -8.2, b.z + dir * .9); set(d[2], 4.6, b.z - dir * 5);
+      }
       for (let n = 0; n < 8; n++) for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { // on s'écarte
         const p = players[i].home, q = players[j].home; let dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz); if (l > 2.5) continue; if (l < .01) { dx = 1; l = 1; }
         const m = (2.5 - l) / 2 / l, ki = players[i].gk ? 0 : 1, kj = players[j].gk ? 0 : 1; p.x = clamp(p.x - dx * m * ki, -X, X); p.z = clamp(p.z - dz * m * ki, -Z, Z); q.x = clamp(q.x + dx * m * kj, -X, X); q.z = clamp(q.z + dz * m * kj, -Z, Z);
@@ -800,6 +806,14 @@
     /* ---- cases cibles ---- */
     let targets = [], tcb = null; const tm = [];
     const tFill = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), tEdge = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), tInk = new T.MeshBasicMaterial({ color: C.noir, transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    // cadre qui bat autour de la SHUKIK-ZONE tant que la balle y est
+    let tendu = -1; const cadre = new T.Group(), cBlanc = tEdge.clone(), cEncre = tInk.clone(); cadre.visible = false; scene.add(cadre);
+    [[cEncre, .62, .013], [cBlanc, .40, .016]].forEach((o, i) => {
+      const q = new Geo(), X = ZW / 2, Z = D / 2, e = o[1], y = o[2], uv = [[0, 0], [1, 0], [1, 1], [0, 1]], r = (x0, z0, x1, z1) => q.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], '#ffffff', uv), k = i ? .11 : 0;
+      r(-X - e + k, -Z - e + k, X + e - k, -Z); r(-X - e + k, Z, X + e - k, Z + e - k); r(-X - e + k, -Z, -X, Z); r(X, -Z, X + e - k, Z);
+      const f = new T.Mesh(q.build(), o[0]); f.renderOrder = 3 + i; cadre.add(f);
+    });
+    function tension(p) { tendu = p == null ? -1 : p; if (tendu >= 0) { const k = cellPos(S.geo.zoneOf(1 - tendu)); cadre.position.set(k.x, 0, k.z); } }
     function clearTargets() { targets = []; tcb = null; tm.forEach(m => { scene.remove(m); m.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }); tm.length = 0; canvas.style.cursor = ''; }
     function setTargets(cells, cb) {
       clearTargets(); if (!cells || !cells.length) return;
@@ -1074,7 +1088,7 @@
       F.cam(t => ({ p: [0, 7.4 - Math.min(t, 1.5) * .35, cz + 4.9 - Math.min(t, 1.5) * .25], t: [0, .1, cz - .1], hf: 45, vf: 34 }), .32); ball.pos.copy(F.v(0, BR, s.bz - 1.6)); cue('des');
       const q0 = new T.Quaternion(), run = dice.map(function (d, i) {
         if (vals[i] == null) { d.g.visible = false; return null; }
-        d.g.visible = true; d.g.scale.setScalar(DS); const end = F.v(X[i], 0, cz + rnd(-.12, .12) + (i === 1 ? .15 : 0)), dx = rnd(-.35, .35) + (i === 2 ? .3 : -.2), dir = F.dir(dx, 0, -1).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[vals[i]], v3(0, 1, 0));
+        d.equipe(i === 2 ? 1 - ev.attacker : ev.attacker); d.g.visible = i < 2; d.g.scale.setScalar(DS); const end = F.v(X[i], 0, cz + rnd(-.12, .12) + (i === 1 ? .15 : 0)), dx = rnd(-.35, .35) + (i === 2 ? .3 : -.2), dir = F.dir(dx, 0, -1).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[vals[i]], v3(0, 1, 0));
         // yaw final : on garde le dé presque droit face caméra
         q0.setFromAxisAngle(v3(0, 1, 0), rnd(-.32, .32) + (F.s > 0 ? 0 : Math.PI)); fin.premultiply(q0);
         return { d: d, end: end, dir: dir, fin: fin, ax: v3(0, 1, 0).cross(dir).normalize(), ax2: v3(rnd(-1, 1), .3, rnd(-1, 1)).normalize(), dist: 6.8, turns: rnd(8.5, 10.5), t2: rnd(2, 4), b: rnd(1.2, 1.9), lag: i * .07 };
@@ -1084,12 +1098,15 @@
         _m.makeRotationFromQuaternion(m.quaternion); const E = _m.elements, h = DS * (.5 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9])) - .17 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9]) - 1)), hop = Math.abs(Math.cos(Math.pow(k, .8) * Math.PI * 3.5)) * r.b * Math.pow(1 - k, 1.6);
         m.position.copy(r.end).addScaledVector(r.dir, -r.dist * (1 - e)); m.position.y = h + hop;
       };
-      await cx.T(1.16 * DUR, (e, k) => run.forEach(r => { if (r) put(r, clamp((k * 1.16 - r.lag) / (1.16 - .14), 0, 1)); }));
+      // au-dessus de 6, le gardien ne peut plus rien : pas de suspense inutile
+      const tA = 1, tG = ev.attackTotal > 6 ? 1.3 : 1.95, g0 = tG - 1.08; let vu = 0;
+      await cx.T(tG * DUR, (e, k) => { const t = k * tG; run.forEach((r, i) => { if (!r) return; if (i < 2) put(r, clamp((t - r.lag) / (tA - .07), 0, 1)); else if (t >= g0) { r.d.g.visible = true; put(r, clamp((t - g0) / (tG - g0), 0, 1)); } }); if (vu < 1 && t >= g0) { vu = 1; cue('des'); } if (vu < 2 && t >= tA) { vu = 2; cue('de-tireur'); } });
+      cue('de-gardien');
       run.forEach(r => { if (r) { r.d.g.quaternion.copy(r.fin); r.d.g.position.copy(r.end).setY(DS / 2); } }); bump(.08);
       // le meilleur côté bondit
       const win = ev.result === 'goal' ? [0, 1] : ev.result === 'saved' ? [2] : [0, 1, 2];
       await cx.T(.26, (e, k) => run.forEach((r, i) => { if (r && win.indexOf(i) >= 0) { r.d.g.position.y = DS / 2 + Math.sin(k * Math.PI) * .5; r.d.g.scale.setScalar(DS * (1 + .14 * Math.sin(k * Math.PI))); } }));
-      await cx.wait(.42);
+      await cx.wait(.1);
     }
 
     /* ---- interception, faute, hors-jeu ---- */
@@ -1154,7 +1171,7 @@
 
     /* ---- fin de match ---- */
     async function doOver(cx, ev) {
-      const w = ev.winner == null ? 0 : ev.winner, a = teams[w], l = teams[1 - w]; cine(0, 0, 11); ball.vis = true; ball.pos.set(.95, BR, 1.0); exciteTo = 1; excite = 1; heureux = ev.winner == null ? -1 : w;
+      const w = ev.winner == null ? 0 : ev.winner, a = teams[w].slice().sort((x, y) => x.rang - y.rang), l = teams[1 - w]; cine(0, 0, 11); ball.vis = true; ball.pos.set(.95, BR, 1.0); exciteTo = 1; excite = 1; heureux = ev.winner == null ? -1 : w;
       a.concat(keepers[w]).forEach((c, i) => { c.joy(true); actor(c, i ? loopOf(cheerPose) : loopOf(t => { const q = POSE.cup.slice(), s = Math.sin(t * 5); q[9] += s * 8; q[12] += s * 8; return q; })); const X = [0, -1.55, 1.6, -.5][i], Z = [.5, -.3, -.4, -1.9][i]; c.x = X; c.z = Z; c.yaw = X * .16; c.lt = i * .7; setPose(c, POSE.vee); });
       l.forEach((c, i) => { actor(c, loopOf(() => i === 1 ? POSE.sadHands : POSE.sad)); c.x = [-6, 5.6, 7.4][i]; c.z = [-6, -7, -4][i]; c.yaw = [.5, -.4, 2][i]; setPose(c, POSE.sad); });
       props.cup.visible = true; props.cup.scale.setScalar(CH * 1.25); hold = dt => { hands(a[0], props.cup.position); props.cup.position.y -= .02; props.cup.rotation.y += dt; if (Math.random() < dt * 3) confetti(_c.set(rnd(-4, 4), 6.5, rnd(-2, 3)), 9, 2, 3); };
@@ -1208,7 +1225,7 @@
     };
     // après l'événement : rester en cinéma (hold) ou revenir au plateau
     const HOLD = { shot: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutStart: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1 };
-    const MAX = { shot: 3.4, goal: 5.8, saved: 3.2, cornerWon: 3.6, shootoutShot: 4.2, over: 3.4, dice: 2.6, halfEnd: 2.4 };
+    const MAX = { shot: 3.4, goal: 5.8, saved: 3.2, cornerWon: 3.6, shootoutShot: 4.2, over: 3.4, dice: 3.4, halfEnd: 2.4 };
     const AFTER = { goal: ev => { bcell = { row: 0, lane: 0 }; poss = 1 - ev.player; }, saved: ev => { if (ev.ball) { bcell = { row: ev.ball.row, lane: ev.ball.lane }; poss = ev.player; } } };
 
     function pump() {
@@ -1216,12 +1233,12 @@
       const it = queue.shift(), ev = it.ev, h = H[ev.type]; if (!h) { it.res(); return pump(); }
       const cx = new Cx(); cxCur = cx; let done = false;
       const fin = () => {
-        if (done) return; done = true; clearTimeout(timer); clearTimeout(t2); if (cxCur === cx) cxCur = null;
+        if (done) return; done = true; timer.fin(); if (t2) t2.fin(); if (cxCur === cx) cxCur = null;
         if (!cx.dead) try { if (AFTER[ev.type]) { AFTER[ev.type](ev); setPoss(poss); } if (!HOLD[ev.type] && view !== 'board') { shot = null; if (ev.type === 'saved' && !ev.ball) { bcell = { row: G.goalRow(1 - ev.player), lane: 0 }; } ball.follow = null; ballToCell(.45); goBoard(.7); } } catch (e) { console.warn(e); }
         it.res(); pump();
       };
-      cx.fin = fin; let t2 = 0;
-      const timer = setTimeout(() => { cx.flush(); t2 = setTimeout(fin, 120); }, (MAX[ev.type] || 2) * 1000 / speed + 900);
+      cx.fin = fin; let t2 = null;
+      const timer = S.FX.minuterie(() => { cx.flush(); t2 = S.FX.minuterie(fin, 120); }, (MAX[ev.type] || 2) * 1000 / speed + 900);
       if (asleep()) cx.skip = true;
       Promise.resolve().then(() => h(cx, ev)).catch(e => { console.warn('Scène', ev.type, e); }).then(fin);
     }
@@ -1244,7 +1261,7 @@
     }
 
     /* ============ 10. BOUCLE ============ */
-    let raf = 0, last = 0, lastReal = 0, lost = false, manual = false, quality = 0, slow = 0, frames = 0, acc = 0, dpr = 1;
+    let raf = 0, last = 0, lastReal = 0, lost = false, gele = false, manual = false, quality = 0, slow = 0, frames = 0, acc = 0, dpr = 1;
     function resize() {
       const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight), d = clamp(Math.min(window.devicePixelRatio || 1, 2) * [1, .8, .66, .5][quality], .6, 2);
       if (w === CW && h === CHh && d === dpr) return; CW = w; CHh = h; dpr = d; renderer.setPixelRatio(d); renderer.setSize(w, h, false); OW = w; OH = h; over.width = w; over.height = h; fit = null; 
@@ -1265,6 +1282,7 @@
       const bs = clamp(1 - (ball.pos.y - ball.r) * .08, .35, 1); ball.blob.visible = ball.vis && blobs; ball.blob.position.set(ball.pos.x, .025, ball.pos.z); ball.blob.scale.setScalar(ball.r * 1.7 * bs);
       if (glide) { glide.t += dt; const k = Math.min(1, glide.t / glide.d); ball.pos.lerpVectors(glide.a, glide.b, smooth(k)); ball.pos.y = ball.r + (1 - k) * (glide.a.y - ball.r) + Math.sin(k * Math.PI) * .8; if (k >= 1) glide = null; }
       ring.material.opacity = ring2.material.opacity = blend ? smooth(blend.t / blend.d) : 1; ring.visible = view === 'board' && ball.vis && !targets.some(c => c.row === bcell.row && c.lane === bcell.lane); if (ring.visible) { ring.position.set(ball.pos.x, .018, ball.pos.z); const s = 1 + Math.sin(clock * 4) * .07; ring.scale.set(s, 1, s); }
+      cadre.visible = tendu >= 0 && view === 'board' && !blend; if (cadre.visible) { const k = .5 + .5 * Math.sin(clock * (RM ? 0 : 6.5)); cBlanc.opacity = .45 + .55 * k; cBlanc.color.setRGB(1, 1 - .16 * k, 1 - .72 * k); cEncre.opacity = .55 + .35 * k; }
       goals.forEach((n, p) => { updateNet(n, dt); n.mat.opacity = view === 'board' ? ((p === 1) === (Math.cos(az) > 0) ? (ballInZone(0) || ballInZone(1) ? .14 : .45) : .9) : 1; });
       flags.forEach(f => { const a = f.geo.attributes.position, q = f.x; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setXYZ(i, x * .97, q[i * 3 + 1] - x * .10 * (1 - (q[i * 3 + 1] - 1.4)), Math.sin(clock * 5 - x * 5 + f.ph) * .13 * x); } a.needsUpdate = true; });
       if (props.flag.visible) { const a = props.flagGeo.attributes.position, q = props.flagRest; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setZ(i, Math.sin(clock * 9 - x * 12) * .28 * x); } a.needsUpdate = true; }
@@ -1273,15 +1291,15 @@
     }
     function draw() { renderer.render(scene, cam); drawFx(); }
     function loop(now) {
-      raf = 0; if (mode === 'off' || lost || manual || document.hidden) return; raf = requestAnimationFrame(loop);
+      raf = 0; if (mode === 'off' || lost || gele || manual || document.hidden) return; raf = requestAnimationFrame(loop);
       const ms = Math.max(0, now - last); last = now; lastReal = performance.now(); const dt = Math.min(.1, ms / 1000) * speed;
       try { step(dt); draw(dt); } catch (e) { if (!loop.w) { loop.w = 1; console.warn('Rendu', e); } }
       autoQuality(ms);
     }
-    function start() { if (!raf && mode !== 'off' && !lost && !manual && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+    function start() { if (!raf && mode !== 'off' && !lost && !gele && !manual && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } }
     // requestAnimationFrame suspendu alors qu'une séquence tourne : on avance quand même le temps
-    const dog = setInterval(() => { if (!cxCur || manual) return; const n = performance.now(); if (n - lastReal > 450) { const dt = Math.min(1.2, (n - Math.max(lastReal, last)) / 1000); last = n; try { step(dt * speed); } catch (e) { } } }, 300);
-    const onVis = () => { if (document.hidden) { if (cxCur) cxCur.flush(); } else { acc = frames = 0; start(); } };
+    const dog = setInterval(() => { if (!cxCur || manual || gele) return; const n = performance.now(); if (n - lastReal > 450) { const dt = Math.min(1.2, (n - Math.max(lastReal, last)) / 1000); last = n; try { step(dt * speed); } catch (e) { } } }, 300);
+    const onVis = () => { if (document.hidden) { if (cxCur && !gele) cxCur.flush(); } else { acc = frames = 0; start(); } };
     document.addEventListener('visibilitychange', onVis);
     const ro = window.ResizeObserver ? new ResizeObserver(() => { resize(); if (mode !== 'off' && !manual && !lost) { try { step(0); draw(0); } catch (e) { } } }) : null; if (ro) ro.observe(el); else window.addEventListener('resize', resize);
     let lostT = 0;
@@ -1293,10 +1311,17 @@
       kind: '3d', el: el,
       setMode(m) { if (m === mode) { start(); return; } const was = mode; mode = m; resize(); if (m === 'off') { if (cxCur) cxCur.flush(); if (raf) cancelAnimationFrame(raf); raf = 0; return; } if (m === 'menu') { abort(); clearTargets(); fx.length = 0; menuStart(); } else if (m === 'match') { if (view === 'menu' || was === 'menu') { ballToCell(); goBoard(RM ? 0 : 1.2); } } start(); },
       reset(b) { buts = 0; abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
-      setView(p) { p = p ? 1 : 0; if (p === view0) return Promise.resolve(); view0 = p; tm.forEach(g => { g.chev.rotation.y = p ? Math.PI : 0; }); const b = p ? Math.PI : 0, d = RM ? .01 : .85; if (view !== 'board' || asleep()) { az = b; azA = null; return Promise.resolve(); } azA = { t: 0, d: d, a: az, b: b }; return new Promise(r => setTimeout(r, d * 1000 / speed)); },
+      setView(p) { p = p ? 1 : 0; if (p === view0) return Promise.resolve(); view0 = p; tm.forEach(g => { g.chev.rotation.y = p ? Math.PI : 0; }); const b = p ? Math.PI : 0, d = RM ? .01 : .85; if (view !== 'board' || asleep()) { az = b; azA = null; return Promise.resolve(); } azA = { t: 0, d: d, a: az, b: b }; return new Promise(r => S.FX.minuterie(r, d * 1000 / speed)); },
+      geler(b) { if (gele === !!b) return; gele = !!b; if (gele) { if (raf) cancelAnimationFrame(raf); raf = 0; } else { last = lastReal = performance.now(); start(); } }, // pause : l'image reste où elle est
       setInsets(i) { insets = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; fit = null; resize(); },
-      setTargets: setTargets, clearTargets: clearTargets, setPossession: setPoss, play: play, joueurs: joueurs,
+      setTargets: setTargets, clearTargets: clearTargets, tension: tension, setPossession: setPoss, play: play, joueurs: joueurs,
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
+      decor(w) {
+        if (lost || !CW) return ''; const vus = chars.map(c => c.g).concat(ball.g, props.cup, ball.blob, ring).filter(o => o.visible); vus.forEach(o => { o.visible = false; });
+        const d = w ? -1 : 1; cam.position.set(-4, 1.5, d * (L / 2 - 14)); cam.up.set(0, 1, 0); cam.fov = 64; cam.aspect = aspect(); cam.lookAt(1, 9.5, d * (L / 2 + 6)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); stands.forEach(q => { q.g.visible = true; });
+        renderer.render(scene, cam); vus.forEach(o => { o.visible = true; });
+        const c = document.createElement('canvas'), k = Math.min(1, 1100 / Math.max(canvas.width, canvas.height)); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .84);
+      },
       destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { renderer.dispose(); } catch (e) { } },
       _variant: null, _geste: null,
       _dbg: { manual(on) { manual = on; if (!on) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, step(dt) { step(dt); draw(dt); }, stepOnly: step, raw: () => renderer.render(scene, cam), sun: sun, canvas: canvas, over: over, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, quality: quality, dpr: dpr }), cam: cam, scene: scene, cell: c => { const r = proj(cellPos(c)); const b = el.getBoundingClientRect(); return [r[0] + b.left, r[1] + b.top]; }, dice: () => dice.filter(d => d.g.visible).map(d => { let best = 0, bv = -2; Object.keys(FACE).forEach(v => { const y = FACE[v].clone().applyQuaternion(d.g.quaternion).y; if (y > bv) { bv = y; best = +v; } }); return best; }), view: () => view, busy: () => !!cxCur, lose: () => renderer.forceContextLoss(), restore: () => renderer.forceContextRestore() }
@@ -1311,10 +1336,10 @@
   /* ======================================================================
      Façade : choisit 3D ou secours 2D, garde l'état pour changer en route
      ====================================================================== */
-  let impl = null, ready = null; const st = { mode: 'off', ball: { row: 0, lane: 0 }, view: 0, insets: null, poss: 0, speed: 1, targets: null, cb: null };
+  let impl = null, ready = null; const st = { mode: 'off', ball: { row: 0, lane: 0 }, view: 0, insets: null, poss: 0, speed: 1, targets: null, cb: null, tendu: -1 };
   function use2D(el) {
     if (!S.Scene2D) { console.warn('Scène de secours absente'); return null; }
-    const i = S.Scene2D.create(el); if (st.insets) i.setInsets(st.insets); i.setSpeed(st.speed); i.setView(st.view); i.reset(st.ball); i.setPossession(st.poss); i.setMode(st.mode); if (st.targets) i.setTargets(st.targets, st.cb); return i;
+    const i = S.Scene2D.create(el); if (st.insets) i.setInsets(st.insets); i.setSpeed(st.speed); i.setView(st.view); i.reset(st.ball); i.setPossession(st.poss); i.setMode(st.mode); if (st.targets) i.setTargets(st.targets, st.cb); i.tension(st.tendu); return i;
   }
   function track(ev) { // suit la balle, utile si on bascule vers le secours
     if (ev.type === 'move') st.ball = ev.to; else if ((ev.type === 'saved' || ev.type === 'cornerPlaced') && ev.ball) st.ball = ev.ball; else if (ev.type === 'kickoff' || ev.type === 'halfStart') st.ball = { row: 0, lane: 0 };
@@ -1338,10 +1363,13 @@
     setInsets(i) { st.insets = i; impl && impl.setInsets(i); },
     setTargets(c, cb) { st.targets = c; st.cb = cb; impl && impl.setTargets(c, cb); },
     clearTargets() { st.targets = null; st.cb = null; impl && impl.clearTargets(); },
+    tension(p) { st.tendu = p; impl && impl.tension(p); }, // la balle est dans la SHUKIK-ZONE que p attaque ; -1 : non
     setPossession(p) { st.poss = p; impl && impl.setPossession(p); },
     joueurs(l) { impl && impl.joueurs && impl.joueurs(l); }, // avatars des deux camps
     play(ev) { if (!impl || !ev) return Promise.resolve(); track(ev); return impl.play(ev); },
     setSpeed(k) { st.speed = k; impl && impl.setSpeed(k); },
+    geler(b) { impl && impl.geler && impl.geler(b); },
+    decor(w) { try { return impl && impl.decor ? impl.decor(w) : ''; } catch (e) { return ''; } }, // image du stade, '' en 2D
     get _i() { return impl; }
   };
 })(window.SHUKIK);

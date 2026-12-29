@@ -54,10 +54,11 @@
       for (let x = 0; x < w; x += 256) { g.fillStyle = '#1b2a55'; g.fillRect(x, -4, 30, H + 8); g.fillStyle = ENCRE; g.fillRect(x + 30, -4, 9, H + 8); g.fillRect(x - 3, -4, 4, H + 8); const f = g.createLinearGradient(0, 10, 0, H); f.addColorStop(0, 'rgba(255,196,110,.55)'); f.addColorStop(.5, 'rgba(190,110,50,.16)'); f.addColorStop(1, 'rgba(120,60,40,0)'); g.fillStyle = f; g.fillRect(x + 70, 8, 150, H); g.fillStyle = '#fff3d2'; [78, 152].forEach(k => { g.fillRect(x + k, 16, 62, 9); }); g.fillStyle = '#ffb657'; [78, 152].forEach(k => { g.fillRect(x + k - 3, 25, 68, 4); }); }
       g.fillStyle = ENCRE; g.fillRect(0, -4, w, 9);
     });
-    bande('toit', H => { // sous-face du toit : bacs sombres, pannes, hachures
-      g.fillStyle = '#1a2645'; g.fillRect(0, -4, w, H + 8); for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? '#162040' : '#1d2a4c'; g.fillRect(x, -4, 32, H + 8); g.fillStyle = 'rgba(5,9,24,.85)'; g.fillRect(x, -4, 2.5, H + 8); }
-      for (let i = 0; i < 420; i++) { const x = R() * w, y = R() * H; plume(x, y, x + 3, y + 16 + R() * 34, 2.2, 'rgba(4,8,22,.75)'); }
-      for (let k = 0; k < 5; k++) { const y = 14 + k * 33; g.fillStyle = ENCRE; g.fillRect(0, y - 3, w, 13); g.fillStyle = '#44547f'; g.fillRect(0, y, w, 5); }
+    bande('toit', H => { // verrière : le ciel passe entre les pannes ; seul le fond du toit, au-dessus des gradins, reste plein
+      const plein = H * .74; g.fillStyle = '#1a2645'; g.fillRect(0, plein, w, H); for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? '#162040' : '#1d2a4c'; g.fillRect(x, plein, 32, H); g.fillStyle = 'rgba(5,9,24,.85)'; g.fillRect(x, plein, 2.5, H); }
+      for (let i = 0; i < 160; i++) { const x = R() * w, y = plein + R() * H * .26; plume(x, y, x + 3, y + 10 + R() * 20, 2.2, 'rgba(4,8,22,.75)'); }
+      for (let x = 0; x < w; x += 256) { g.fillStyle = ENCRE; g.fillRect(x, -4, 26, plein + 6); g.fillStyle = '#33426b'; g.fillRect(x + 6, -4, 9, plein + 6); } // chevrons
+      for (let k = 0; k < 4; k++) { const y = 6 + k * 36; g.fillStyle = ENCRE; g.fillRect(0, y - 3, w, 13); g.fillStyle = '#55669a'; g.fillRect(0, y, w, 5); }
     });
     bande('banderoles', H => {
       [['#f2f5fd', '#0d2f8c', 'SHUKIK'], ['#0d3fb0', '#ffffff', 'ALLEZ LES BLEUS'], ['#f2f5fd', '#14182a', 'ALLEZ LES BLANCS'], ['#c90d18', '#ffffff', 'SHUKIK']].forEach((p, i) => {
@@ -116,7 +117,7 @@
       // fente de ciel, poteaux, toit
       uni(21.4, 23.4, 21.4, 24.1, '#0a1024'); seg(21.35, 24.1, 21.35, 24.8, 'rampe', '#5d6a92');
       const hp = h + 21.3; for (let x = -Math.floor(hp / 7) * 7; x <= hp; x += 7) plat([x - .3, 23.4, -21.3], [x + .3, 23.4, -21.3], [x + .3, 28, -21.3], [x - .3, 28, -21.3], 'uni', '#0b1228', .5, .5);
-      seg(22, 27.4, 5.2, 31.6, 'toit', '#ffffff'); uni(22, 27.9, 5.2, 32.6, '#2a3658'); uni(22, 27.4, 22, 27.9, '#1a2340');
+      seg(22, 27.4, 5.2, 31.6, 'toit', '#ffffff'); uni(22, 27.4, 22, 27.9, '#1a2340');
       const ht = h + 6; for (let x = -Math.floor((ht + 9) / 7) * 7 + 3.5; x <= ht + 9; x += 7) { // fermes en treillis, dans la profondeur
         const da = Math.max(5.4, Math.abs(x) - h + .3), t = d => 31.55 - (d - 5.2) * .25; if (da > 20) continue;
         q.quad([x, t(da) - 1.7, -da], [x, t(21) - .9, -21], [x, t(21) + .1, -21], [x, t(da), -da], '#aab6d6', [[0, V('treillis', 0)], [(21 - da) / 13, V('treillis', 0)], [(21 - da) / 13, V('treillis', 1)], [0, V('treillis', 1)]]);

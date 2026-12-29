@@ -488,7 +488,7 @@
 
   /* --------------------------------------------------------------- moteur en direct */
 
-  let ctx = null, bus = null, taux = 44100, muet = false, mode = 'off', exc = 0.15;
+  let ctx = null, bus = null, taux = 44100, muet = false, fige = false, mode = 'off', exc = 0.15;
   let endort = 0, minuteur = 0, derniereClaque = 0, suspens = null;
   const tampons = {}, files = [[], []], rendus = [null, null], actifs = [], dernier = {}; let attente = [];
   const canaux = { musique: true, effets: true, voix: true };
@@ -510,7 +510,7 @@
     taux = Math.min(48000, ctx.sampleRate); bus = console_(ctx, ctx.destination); bus.fondu.gain.value = 0; bus.canalEffets.gain.value = canaux.effets ? 1 : 0;
     ctx.onstatechange = garde(function () { if (ctx.state === 'running') vide(); });
     // iOS n'autorise le son qu'au relâcher du doigt, et le recoupe après un appel : on relance à chaque geste si besoin
-    const reveil = garde(function () { if (!muet && !cache() && ctx.state !== 'running') sur(ctx.resume()); musique.regler(); });
+    const reveil = garde(function () { if (!muet && !fige && !cache() && ctx.state !== 'running') sur(ctx.resume()); musique.regler(); });
     ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { W.addEventListener(n, reveil, { capture: true, passive: true }); });
     D.addEventListener('visibilitychange', garde(etat)); W.addEventListener('pageshow', garde(etat));
     W.addEventListener('pagehide', garde(function () { sur(ctx.suspend()); }));
@@ -531,8 +531,8 @@
   function etat() { // seul endroit qui réveille ou endort le contexte
     if (!ctx) return;
     const t = ctx.currentTime, g = bus.fondu.gain; clearTimeout(endort); g.cancelScheduledValues(t);
-    if (muet || cache()) {
-      g.setTargetAtTime(0, t, 0.05); endort = setTimeout(garde(function () { if (muet || cache()) sur(ctx.suspend()); }), 300);
+    if (muet || fige || cache()) {
+      g.setTargetAtTime(0, t, 0.03); endort = setTimeout(garde(function () { if (muet || fige || cache()) sur(ctx.suspend()); }), fige ? 120 : 300);
     } else { if (ctx.state !== 'running') sur(ctx.resume()); g.setTargetAtTime(1, t, 0.09); }
     musique.regler(); pulse();
   }
@@ -596,7 +596,7 @@
   }
 
   function pulse() { // un battement toutes les 2 à 5 s : c'est tout le travail du fil principal
-    clearTimeout(minuteur); if (!ctx || mode === 'off' || muet || cache()) return;
+    clearTimeout(minuteur); if (!ctx || mode === 'off' || muet || fige || cache()) return;
     minuteur = setTimeout(garde(function () {
       if (ctx.state === 'running') {
         const t = ctx.currentTime, match = mode === 'match', x = Math.random();
@@ -643,7 +643,7 @@
   ];
   const musique = (function () {
     let el = null, i = -1, echecs = 0, pause = 0, annonce = -1;
-    const voulue = function () { return !!ctx && canaux.musique && !cache() && mode !== 'off'; };
+    const voulue = function () { return !!ctx && canaux.musique && !fige && !cache() && mode !== 'off'; };
     function preparer() {
       if (el) return; el = new W.Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
       try { i = (parseInt(W.localStorage.getItem('shukik.morceau'), 10) || 0) % MORCEAUX.length - 1; } catch (e) { i = -1; } if (i < -1) i = -1;
@@ -699,6 +699,7 @@
       }
       etat();
     }),
+    geler: garde(function (b) { if (fige !== !!b) { fige = !!b; etat(); } }), // pause du match
     dire: garde(parler), // dire('but', délai en s)
     preparerVoix: garde(function () { if (ctx && canaux.voix) Object.keys(VOIX).forEach(function (n) { for (let j = 1; j <= VOIX[n][0]; j++) chargerVoix(n + '-' + j); }); }),
     morceauSuivant: garde(function () { musique.suivante(); }),

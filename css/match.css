@@ -281,30 +281,3 @@
 /* pendant la case « But ! », la consigne laisse la place aux lettres */
 .m-info, .m-aide { transition: opacity .12s; }
 body:has(.fb-case) .m-info, body:has(.fb-case) .m-aide { opacity: 0; }
-
-/* ---------- mode Stratège ---------- */
-.m-volet button { pointer-events: auto; }
-.m-pioche { position: absolute; z-index: 7; left: 0; right: 0; bottom: calc(var(--bas, 230px) + 4px); padding: 20px 10px 16px; pointer-events: none; }
-.m-pioche::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--noir); clip-path: polygon(0 14px, 100% 0, 100% calc(100% - 14px), 0 100%); }
-.m-trois { display: flex; justify-content: center; gap: 14px; }
-.m-prendre { display: flex; flex-direction: column; align-items: center; gap: 7px; width: min(27vw, 118px, 17dvh); transition: transform .14s var(--ease-out); }
-.m-prendre img { width: 100%; height: auto; border-radius: 7%/5%; box-shadow: 0 0 0 3px var(--blanc); }
-.m-prendre span { font: italic 800 17px/1.05 var(--f-titre); text-align: center; }
-.m-prendre:active, .m-coin:active { transform: scale(.95); }
-.m-duel { gap: 9px; }
-.m-duel .m-sous { max-width: 34em; margin: 0; padding: 0 8px; font-size: 15px; line-height: 1.25; text-align: center; color: var(--blanc); }
-.m-modes { display: flex; gap: 4px; }
-.m-mode { min-height: 40px; padding: 0 16px; background: var(--noir); color: var(--blanc); font: italic 800 17px/1 var(--f-titre); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-.m-mode[aria-pressed="true"] { background: var(--blanc); color: var(--encre); }
-.m-cage { display: flex; justify-content: center; gap: 8px; width: min(100%, 520px); }
-.m-coin { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 6px 11px; background: var(--noir); color: var(--blanc); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .14s var(--ease-out); }
-.m-coin b { font: italic 800 21px/1 var(--f-titre); }
-.m-coin.deux b { font-size: 16px; }
-.m-tiers { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 104px); height: 50px; border: 4px solid var(--blanc); border-bottom: 0; }
-.m-tiers i + i { border-left: 1px dashed rgb(255 255 255 / .4); }
-.m-tiers i.tir { background: radial-gradient(circle at 50% 55%, var(--blanc) 0 9px, transparent 10px), var(--rouge); }
-.m-tiers i.gant { background: var(--bleu); }
-.m-habitudes { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 14px; }
-.m-habitudes b { display: grid; place-items: center; width: 22px; height: 22px; background: var(--noir); font: italic 800 15px/1 var(--f-titre); }
-.large .m-pioche { left: auto; right: 0; width: min(46vw, 480px); }
-.large .m-pioche .m-prendre { width: min(12vw, 118px, 26dvh); }

@@ -1,6 +1,7 @@
 /* =====================================================================
    SHUKIK : écrans du menu (accueil, joueurs, face à face, résultat).
-   S.Menus.show('accueil'|'joueurs'|'face'|'aucun', data)
+   S.Menus.show('accueil'|'joueurs'|'face'|'salon'|'aucun', data)
+   show('joueurs', { invite: true, code }) : arrivée par un lien de salon
    S.Menus.showResult({players, score, shootout, winner, stats, options})
    ===================================================================== */
 (function (S) {
@@ -110,7 +111,7 @@
     try {
       const m = JSON.parse(localStorage.getItem(CLE) || 'null');
       if (m) {
-        if (m.mode === 'duo' || m.mode === 'cpu') d.mode = m.mode;
+        if (['duo', 'cpu', 'ligne'].indexOf(m.mode) >= 0) d.mode = m.mode;
         if (S.MATCH.formats[m.format]) d.format = m.format;
         [0, 1].forEach(function (i) {
           const j = m.joueurs && m.joueurs[i]; if (!j) return;
@@ -168,15 +169,16 @@
     return g;
   }
 
-  function fiche(i, onNom) { // réglages d'un joueur
+  function fiche(i, onNom, team) { // réglages d'un joueur ; team : couleur portée, celle de l'indice par défaut
+    if (team == null) team = i;
     const j = choix.joueurs[i], base = j.genre;
-    const box = h('div', { class: 'fiche equipe' + i });
+    const box = h('div', { class: 'fiche equipe' + team });
     const portrait = h('div', { class: 'portrait' }), vignettes = h('div', { class: 'vignettes' });
     let radiosV = null;
     const presets = function () { return S.Avatar.presets(j.genre); };
     const indice = function () { const c = S.Avatar.cle(j.avatar); return presets().findIndex(function (p) { return S.Avatar.cle(p) === c; }); };
     function dessiner(anime) {
-      portrait.innerHTML = avatar(j.avatar, { team: i });
+      portrait.innerHTML = avatar(j.avatar, { team: team });
       if (anime) { portrait.classList.remove('saute'); void portrait.offsetWidth; portrait.classList.add('saute'); }
       if (radiosV) {
         radiosV.choisir(indice());
@@ -187,7 +189,7 @@
     }
     function remplir() {
       radiosV = radios({ cls: 'mini', legende: 'Avatar du joueur ' + (i + 1), valeur: String(indice()),
-        options: presets().map(function (p, k) { return { v: String(k), aria: 'Avatar ' + (k + 1), html: avatar(p, { team: i, cadre: 'visage' }) }; }),
+        options: presets().map(function (p, k) { return { v: String(k), aria: 'Avatar ' + (k + 1), html: avatar(p, { team: team, cadre: 'visage' }) }; }),
         change: function (v) { j.avatar = presets()[+v]; dessiner(true); } });
       vignettes.replaceChildren(radiosV);
     }
@@ -227,21 +229,28 @@
     return box;
   }
 
-  function joueurs() {
+  function ficheEnLigne() {
+    return h('div', { class: 'fiche equipe1 adv ligne' }, h('div', { class: 'cadre' }), h('div', { class: 'reglages' }, h('p', { class: 'adv-nom', text: 'Et en face ?' }), h('p', { text: 'Crée un salon, envoie le lien. Ton adversaire l’ouvre et choisit son avatar.' })));
+  }
+
+  function joueurs(data) {
+    if (data && data.invite) return invite(data.code || '');
     if (choix.mode === 'cpu') adversaire = tirerAdversaire();
     actif = 0;
     const F = S.MATCH.formats;
     const zone = h('div', { class: 'fiches' }), onglets = h('div', { class: 'onglets' }), aide = h('p', { class: 'aide' });
     const go = h('button', { class: 'btn', type: 'button', onclick: suite });
+    const code = h('button', { class: 'btn noir petit', type: 'button', text: 'J’ai un code', onclick: function () { son('tap'); show('joueurs', { invite: true }); } });
     const large = matchMedia('(min-width: 760px)');
     let ro = null;
 
     function suite() {
       son('tap');
       if (choix.mode === 'duo' && actif === 0 && !large.matches) { choisir(1); return; }
+      if (choix.mode === 'ligne') { ouvrirSalon(function () { return S.Reseau.creer(profil(), choix.format); }); return; }
       show('face', optionsMatch());
     }
-    function texteBouton() { go.textContent = choix.mode === 'duo' && actif === 0 && !large.matches ? 'Au joueur 2' : 'Au match'; }
+    function texteBouton() { go.textContent = choix.mode === 'ligne' ? 'Créer un salon' : choix.mode === 'duo' && actif === 0 && !large.matches ? 'Au joueur 2' : 'Au match'; }
     function choisir(k) {
       actif = k; zone.dataset.actif = k; texteBouton();
       if (ro) ro.choisir(k);
@@ -258,9 +267,10 @@
       if (duo) {
         ro = radios({ cls: 'qui', legende: 'Joueur à régler', valeur: '0', options: [{ v: '0', t: '' }, { v: '1', t: '' }], change: function (v) { choisir(+v); } });
         onglets.append(ro);
-      } else if (!adversaire) adversaire = tirerAdversaire();
+      } else if (choix.mode === 'cpu' && !adversaire) adversaire = tirerAdversaire();
+      code.hidden = choix.mode !== 'ligne';
       zone.className = 'fiches ' + choix.mode;
-      zone.replaceChildren(fiche(0, nomsOnglets), duo ? fiche(1, nomsOnglets) : ficheAdversaire());
+      zone.replaceChildren(fiche(0, nomsOnglets), duo ? fiche(1, nomsOnglets) : choix.mode === 'ligne' ? ficheEnLigne() : ficheAdversaire());
       nomsOnglets(); choisir(0);
     }
     const majAide = function () { aide.replaceChildren(h('span', { text: F[choix.format].hint })); };
@@ -269,12 +279,88 @@
     poser('joueurs', h('section', { class: 'ecran jou' },
       h('header', { class: 'jou-tete' }, retour('accueil', 'Retour à l’accueil'), h('h1', { text: 'Qui joue ?' }), boutonsSon()),
       h('div', { class: 'jou-choix' },
-        radios({ cls: 'seg', legende: 'Mode de jeu', valeur: choix.mode, options: [{ v: 'cpu', t: 'Contre l’ordinateur' }, { v: 'duo', t: 'À deux sur l’écran' }], change: function (v) { choix.mode = v; memoriser(); rebatir(); } }),
+        radios({ cls: 'seg', legende: 'Mode de jeu', valeur: choix.mode, options: [{ v: 'cpu', t: 'Ordinateur', aria: 'Contre l’ordinateur' }, { v: 'duo', t: 'Même écran', aria: 'À deux sur le même écran' }].concat(S.Reseau && S.Reseau.possible() ? [{ v: 'ligne', t: 'En ligne', aria: 'En ligne, chacun sur son téléphone' }] : []), change: function (v) { choix.mode = v; memoriser(); rebatir(); } }),
         radios({ cls: 'seg', legende: 'Durée du match', valeur: choix.format, options: Object.keys(F).map(function (k) { return { v: k, t: F[k].label.replace(/^Match (.)/, function (_, x) { return x.toUpperCase(); }) }; }), change: function (v) { choix.format = v; memoriser(); majAide(); } }),
         aide, onglets),
       zone,
-      h('footer', { class: 'jou-pied' }, go)));
+      h('footer', { class: 'jou-pied' }, go, code)));
   }
+
+  /* ---------- 2 bis. à deux téléphones ---------- */
+  const profil = function () { const j = choix.joueurs[0]; return { name: j.nom.trim(), avatar: j.avatar }; };
+  function oublierLien() { try { if (/[?&]salon=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) { /* facultatif */ } }
+
+  function invite(code) { // l'invité choisit son nom et son avatar, puis entre dans le salon
+    const msg = h('p', { class: 'sal-msg', role: 'status' }), zone = h('div', { class: 'fiches invite' });
+    const champ = h('input', { class: 'sal-code', type: 'text', maxlength: 8, placeholder: 'CODE', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Code du salon' });
+    champ.value = code;
+    champ.addEventListener('input', function () { champ.value = S.Reseau.propre(champ.value); msg.textContent = ''; });
+    champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') entrer(); });
+    function entrer() {
+      son('tap'); const c = S.Reseau.propre(champ.value);
+      if (!S.Reseau.valable(c)) { msg.textContent = 'Le code fait 6 lettres ou chiffres.'; champ.focus(); return; }
+      ouvrirSalon(function () { return S.Reseau.rejoindre(c, profil()); });
+    }
+    zone.dataset.actif = 1; zone.append(fiche(0, null, 1));
+    poser('joueurs', h('section', { class: 'ecran jou' },
+      h('header', { class: 'jou-tete' }, retour('accueil', 'Retour à l’accueil'), h('h1', { text: 'À toi !' }), boutonsSon()),
+      h('div', { class: 'jou-choix' }, h('label', { class: 'sal-champ' }, h('span', { text: 'Salon' }), champ), msg),
+      zone, h('footer', { class: 'jou-pied' }, h('button', { class: 'btn', type: 'button', text: 'Rejoindre', onclick: entrer }))));
+  }
+  function ouvrirSalon(f) {
+    let p; try { p = f(); } catch (e) { p = Promise.reject(e); }
+    show('salon'); p.catch(function (e) { console.error('SHUKIK, salon', e); show('accueil'); });
+  }
+
+  let majSalon = null;
+  function salon() {
+    const v0 = S.Reseau.vue; if (!v0) { show('accueil'); return; }
+    const hote = v0.moi === 0, lien = S.Reseau.lien();
+    const place = function (i) { const a = h('div', { class: 'sal-av' }), n = h('b', {}); return { el: h('div', { class: 'sal-place p' + i }, a, n), a: a, n: n, cle: '' }; };
+    const P = [place(0), place(1)], etat = h('p', { class: 'sal-etat', role: 'status' });
+    const go = h('button', { class: 'btn', type: 'button', text: 'Coup d’envoi', onclick: function () { son('sifflet'); S.Reseau.pret(); } });
+    const copier = h('button', { class: 'btn noir petit', type: 'button', text: 'Copier le lien', onclick: function () {
+      son('tap'); const ok = function () { copier.textContent = 'Lien copié'; setTimeout(function () { copier.textContent = 'Copier le lien'; }, 1800); };
+      const main = function () { const c = h('input', { value: lien, readonly: true }); document.body.append(c); c.select(); try { document.execCommand('copy'); ok(); } catch (e) { copier.textContent = 'Donne le code'; } c.remove(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lien).then(ok, main); else main();
+    } });
+    const envoyer = h('button', { class: 'btn', type: 'button', text: 'Envoyer le lien', onclick: function () {
+      son('tap'); navigator.share({ title: 'Shukik', text: 'Viens m’affronter à Shukik !', url: lien }).catch(function () { /* partage annulé */ });
+    } });
+    const partage = h('div', { class: 'sal-partage' }, navigator.share ? envoyer : null, copier);
+    const moi = profil();
+    majSalon = function (v) {
+      if (!v) return;
+      const J = [null, null]; J[v.moi] = moi; J[1 - v.moi] = v.autre && !v.autre.parti ? v.autre : null;
+      P.forEach(function (x, i) {
+        const j = J[i], c = j ? JSON.stringify(j.avatar) : '';
+        if (x.cle !== c || !x.fait) { x.cle = c; x.fait = true; x.a.innerHTML = j ? avatar(j.avatar, { team: i, cadre: 'visage' }) : ''; if (!j) x.a.append(h('i', { text: '?' })); }
+        x.n.textContent = j ? j.name || 'Joueur ' + (i + 1) : 'En attente'; x.el.classList.toggle('vide', !j);
+      });
+      const a = J[1 - v.moi], attend = Date.now() - v.depuis > 14000;
+      go.hidden = !hote || !a; go.disabled = v.veux; partage.hidden = !hote || !!a;
+      etat.textContent = v.erreur === 'version' ? 'Vos deux jeux n’ont pas la même version. Rechargez la page tous les deux.'
+        : v.erreur === 'plein' ? 'Ce salon est déjà pris. Demande un nouveau lien.'
+        : !v.relie ? (attend ? 'Pas de connexion au salon. Vérifie ton réseau, ou essaie en 4G.' : 'Connexion au salon...')
+        : v.autre && v.autre.parti ? v.autre.name + ' est parti.' + (hote ? '' : ' Demande un nouveau lien.')
+        : a && !a.la ? a.name + ' a quitté l’écran. On l’attend.'
+        : a ? (hote ? a.name + ' est là. À toi de siffler !' : a.name + ' va donner le coup d’envoi.')
+        : hote ? 'Envoie le lien ou dicte le code. Ton salon reste ouvert.' : attend ? 'Personne dans ce salon pour l’instant. Vérifie le code, ou attends un peu.' : 'On cherche le salon...';
+    };
+    poser('salon', h('section', { class: 'ecran jou sal' },
+      h('header', { class: 'jou-tete' }, h('button', { class: 'rond', type: 'button', 'data-retour': true, 'aria-label': 'Quitter le salon', html: icone('gauche'), onclick: function () { son('tap'); oublierLien(); S.Reseau.quitter(); show('joueurs', hote ? null : { invite: true, code: v0.code }); } }), h('h1', { text: 'Le salon' }), boutonsSon()),
+      h('div', { class: 'sal-corps' },
+        h('p', { class: 'sal-grand' }, h('span', { text: 'Code' }), h('strong', { text: v0.code, 'aria-label': v0.code.split('').join(' ') })),
+        h('div', { class: 'sal-duel' }, P[0].el, P[1].el), etat, partage),
+      h('footer', { class: 'jou-pied' }, go)));
+    majSalon(v0);
+  }
+  let majRevanche = null;
+  if (S.Reseau) S.Reseau.ecouter(function (v, sujet) {
+    if (sujet === 'partie') { const p = S.Reseau.partie(); if (p) { oublierLien(); show('aucun'); S.Match.start(p); } return; }
+    if (ecran === 'salon' && majSalon) majSalon(v);
+    if (ecran === 'resultat' && majRevanche) majRevanche(v);
+  });
   function retour(vers, label) {
     return h('button', { class: 'rond', type: 'button', 'data-retour': true, 'aria-label': label, html: icone('gauche'), onclick: function () { son('tap'); show(vers); } });
   }
@@ -312,7 +398,7 @@
     const w = r.winner != null ? r.winner : (sc[0] === sc[1] && tab ? (tab[0] > tab[1] ? 0 : 1) : (sc[0] >= sc[1] ? 0 : 1)), l = 1 - w;
     const nom = function (i) { return J[i].name || 'Joueur ' + (i + 1); };
     const avt = function (i) { return J[i].avatar || (opt.players && opt.players[i] && opt.players[i].avatar) || {}; };
-    const perdu = opt.mode === 'cpu' && w === 1;
+    const ligne = !!opt.net, perdu = ligne ? w !== opt.net.moi : opt.mode === 'cpu' && w === 1;
 
     const lignes = [['Tirs', 'shots'], ['Parades', 'saves'], ['Ballons repris', 'steals'], ['Fautes', 'fouls']].filter(function (x) { return Array.isArray(st[x[1]]); }).map(function (x) {
       const a = +st[x[1]][0] || 0, b = +st[x[1]][1] || 0, m = Math.max(a, b, 1);
@@ -321,6 +407,15 @@
         h('th', { scope: 'row', text: x[0] }),
         h('td', {}, h('b', { text: b }), h('span', { class: 'barre b1', style: '--v:' + b / m })));
     });
+    const revanche = h('button', { class: 'btn', type: 'button', text: 'Revanche', onclick: function () {
+      son('tap'); if (ligne) { S.Reseau.pret(); return; }
+      if (S.Match && S.Match.start && opt.players) { show('aucun'); S.Match.start(opt); } else show('joueurs');
+    } }), attente = h('p', { class: 'res-attente', role: 'status' });
+    majRevanche = !ligne ? null : function (v) {
+      const a = v && v.autre, la = a && !a.parti, n = nom(1 - opt.net.moi);
+      revanche.disabled = !la || v.veux;
+      attente.textContent = !la ? n + ' est parti.' : v.veux ? 'On attend ' + n + '...' : a.veut ? n + ' veut sa revanche !' : '';
+    };
     const quitter = function (f) { return function () { son('tap'); f(); }; };
     poser('resultat', h('section', { class: 'ecran res gagne' + w },
       h('div', { class: 'res-fond', 'aria-hidden': 'true' }, h('div', { class: 'traits' })),
@@ -334,16 +429,17 @@
         tab ? h('p', { class: 'res-tab', text: 'Tirs au but : ' + tab[0] + ' à ' + tab[1] }) : null,
         lignes.length ? h('table', { class: 'res-stats' }, h('caption', { class: 'sr', text: 'Statistiques : ' + nom(0) + ' à gauche, ' + nom(1) + ' à droite' }), h('tbody', {}, lignes)) : null,
         h('div', { class: 'res-actions' },
-          h('button', { class: 'btn', type: 'button', text: 'Revanche', onclick: quitter(function () { if (S.Match && S.Match.start && opt.players) { show('aucun'); S.Match.start(opt); } else show('joueurs'); }) }),
-          h('button', { class: 'btn noir', type: 'button', text: 'Accueil', onclick: quitter(function () { try { S.Match && S.Match.game && S.Match.quit && S.Match.quit(); } catch (e) { /* déjà quitté */ } show('accueil'); }) })))));
+          revanche,
+          h('button', { class: 'btn noir', type: 'button', text: 'Accueil', onclick: quitter(function () { if (ligne) S.Reseau.quitter(); try { S.Match && S.Match.game && S.Match.quit && S.Match.quit(); } catch (e) { /* déjà quitté */ } show('accueil'); }) })), ligne ? attente : null)));
+    if (majRevanche) majRevanche(S.Reseau.vue);
   }
 
   /* ---------- aiguillage ---------- */
   function show(nom, data) {
     if (nom === 'aucun') { ecran = 'aucun'; racine().replaceChildren(); if (annonce) annonce.remove(); return; }
     // le stade 3D n'est visible que derrière le choix des joueurs : ailleurs on le met en pause
-    scene(nom === 'joueurs' ? 'menu' : 'off'); ambiance('menu');
-    if (nom === 'joueurs') joueurs(); else if (nom === 'face') face(data); else accueil();
+    scene(nom === 'joueurs' || nom === 'salon' ? 'menu' : 'off'); ambiance('menu');
+    if (nom === 'joueurs') joueurs(data); else if (nom === 'face') face(data); else if (nom === 'salon') salon(); else accueil();
   }
   // le morceau en cours s'annonce quelques secondes ; un appui passe au suivant
   let annonce = null, fin = 0;
@@ -356,7 +452,7 @@
   });
   addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented || (S.Rules && S.Rules.isOpen())) return;
-    if (ecran !== 'joueurs' && ecran !== 'face') return;
+    if (ecran !== 'joueurs' && ecran !== 'face' && ecran !== 'salon') return;
     const b = racine().querySelector('[data-retour]'); if (b) b.click();
   });
 

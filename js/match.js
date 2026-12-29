@@ -72,7 +72,7 @@
   /* ---------- construction ---------- */
   function construire(m) {
     const hud = document.getElementById('hud'); hud.textContent = '';
-    const r = m.r = $('div', 'm'); r.dataset.etat = 'anime'; r.classList.add(m.cpu ? 'cpu' : 'duo');
+    const r = m.r = $('div', 'm'); r.dataset.etat = 'anime'; r.classList.add(m.duo ? 'duo' : 'cpu');
     const q = m.q = {};
 
     q.tableau = $('header', 'm-tableau');
@@ -108,9 +108,10 @@
 
     q.aide = $('p', 'm-aide'); q.aide.hidden = true;
     q.calc = $('div', 'm-calc'); q.calc.hidden = true;
+    q.reseau = $('div', 'm-reseau'); q.reseau.hidden = true; q.reseau.setAttribute('role', 'status');
     q.live = $('div', 'm-live'); q.live.setAttribute('aria-live', 'polite');
 
-    r.append(q.piles, q.adv, q.tableau, q.pause, q.console, q.aide, q.calc, q.live);
+    r.append(q.piles, q.adv, q.tableau, q.pause, q.console, q.aide, q.calc, q.reseau, q.live);
     hud.appendChild(r); FX.monter(r);
   }
 
@@ -152,7 +153,7 @@
     placer(m); adversaire(m);
   }
   function adversaire(m) {
-    const p = m.cpu ? 1 : (m.vue == null ? null : 1 - m.vue), n = p == null || m.half === 3 ? 0 : m.mains[p].length, a = m.q.adv;
+    const p = m.duo ? (m.vue == null ? null : 1 - m.vue) : 1 - m.moi, n = p == null || m.half === 3 ? 0 : m.mains[p].length, a = m.q.adv;
     a.dataset.n = n;
     while (a.childElementCount > n) a.lastChild.remove();
     while (a.childElementCount < n) a.appendChild($('i'));
@@ -333,7 +334,7 @@
   /* ---------- aides de première fois : un bandeau, jamais bloquant ---------- */
   function aide(m, cle, texte) {
     if (turbo) return;
-    const k = 'aide.' + cle + (!m.cpu && m.vue === 1 ? '.b' : '');
+    const k = 'aide.' + cle + (m.duo && m.vue === 1 ? '.b' : '');
     if (lire(k, '')) return;
     ecrire(k, '1'); poser(m.q.aide, texte); m.q.aide.hidden = false; m.aideT = performance.now();
     FX.anim(m.q.aide, [{ transform: 'translateX(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, fill: 'none' });
@@ -381,6 +382,7 @@
   /* ---------- écrans par-dessus le match ---------- */
   // cree(el) remplit l'écran ; boutons = [{t, cls, v}] ; rend la valeur choisie
   function ecran(m, cls, cree, boutons) {
+    if (m.rejoue) return Promise.resolve(boutons[0].v);
     return new Promise(r => {
       const ne = performance.now(), e = $('div', 'm-ecran ' + cls); e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true');
       const f = $('div', 'm-fiche'); e.appendChild(f); cree(f);
@@ -405,7 +407,7 @@
 
   // duo : la main disparaît AVANT que l'écran de passage ne s'affiche
   async function passage(m, p, pourquoi, tir) {
-    if (m.cpu || m.vue === p) return;
+    if (!m.duo || m.vue === p) return;
     m.vue = null; m.sel = null; m.neuf = null; rendreMain(m); viderPanneau(m); dire(m, '', '');
     FX.elan(1);
     annoncer(m, 'Passe le téléphone à ' + m.noms[p]); if (!tir) camera(m, p); // la caméra tourne derrière l'écran
@@ -416,7 +418,7 @@
     vivant(m); m.vue = p; annoncer(m, 'À toi, ' + m.noms[p]);
   }
   async function camera(m, p) {
-    if (m.cpu) p = 0;
+    if (!m.duo) p = m.moi;
     if (m.camera === p) return;
     m.camera = p; await garde(scene('setView', p), 1600);
   }
@@ -436,15 +438,15 @@
     switch (ev.type) {
       case 'toss':
         son('sifflet'); parle('envoi', .75); jouerScene(ev);
-        await bande(m, m.cpu && p === 0 ? 'Tu engages' : nom + ' engage', { ton: p ? 'bleu' : 'blanc', sous: 'Tirage au sort', duree: 1250 });
+        await bande(m, p === m.moi ? 'Tu engages' : nom + ' engage', { ton: p ? 'bleu' : 'blanc', sous: 'Tirage au sort', duree: 1250 });
         break;
 
       case 'halfStart':
         m.half = ev.half; m.dernier = ev.half === 2 ? 'Tu engages la 2e mi-temps.' : ''; m.mains = [ev.hands[0].slice(), ev.hands[1].slice()]; m.sabot = m.total = ev.sabot; m.extra = 0; m.neuf = null;
-        q.dimg.hidden = true; q.tab.hidden = true; q.main.hidden = false; q.piles.hidden = false; m.vue = m.cpu ? 0 : null;
+        q.dimg.hidden = true; q.tab.hidden = true; q.main.hidden = false; q.piles.hidden = false; m.vue = m.moi;
         scene('reset', { row: 0, lane: 0 }); chrono(m); possession(m, p); jouerScene(ev);
         if (ev.half === 2) { son('sifflet'); parle('envoi', .75); await bande(m, '2e mi-temps', { ton: 'noir', sous: nom + ' engage', duree: 1000 }); }
-        if (m.cpu) { await camera(m, 0); await distribuer(m); } else adversaire(m);
+        if (!m.duo) { await camera(m, m.moi); await distribuer(m); } else adversaire(m);
         break;
 
       case 'turn': {
@@ -454,12 +456,12 @@
         let j = i + 1; while (evs[j] && evs[j].type !== 'turn' && evs[j].type !== 'blocked') j++;
         const bloque = evs[j] && evs[j].type === 'blocked'; // il passera tout seul : inutile de lui donner le téléphone
         m.sansPioche = !m.extra && !(evs[i + 1] && evs[i + 1].type === 'draw');
-        if (!m.cpu && !bloque) {
+        if (m.duo && !bloque) {
           const change = m.vue !== p;
           await passage(m, p, m.dernier); await camera(m, p);
           if (change) await distribuer(m);
         }
-        if (m.cpu && p === 1) attendre(m);
+        if (!m.duo && p !== m.moi) attendre(m);
         break;
       }
 
@@ -474,7 +476,7 @@
         el.style.transition = 'none'; el.style.opacity = 0;
         const vers = rect(el); await FX.voler({ type: ev.card.type, face: 'retourne', de: rect(q.sabot), vers: vers, duree: 340 });
         el.style.opacity = ''; void el.offsetWidth; el.style.transition = '';
-        if (m.cpu) annoncer(m, 'Tu pioches ' + def(ev.card).label);
+        if (!m.duo) annoncer(m, 'Tu pioches ' + def(ev.card).label);
         break;
       }
 
@@ -485,12 +487,12 @@
 
       case 'blocked':
         annoncer(m, nom + ' est bloqué et passe');
-        await bande(m, m.cpu && p === 0 ? 'Aucun coup, tu passes' : nom + ' passe', { ton: 'noir', sous: 'Aucun coup possible', duree: 800 });
+        await bande(m, p === m.moi ? 'Aucun coup, tu passes' : nom + ' passe', { ton: 'noir', sous: 'Aucun coup possible', duree: 800 });
         break;
 
       case 'pass':
         m.dernier = nom + ' a passé son tour.'; annoncer(m, nom + ' passe');
-        if (m.cpu && p === 1) await bande(m, nom + ' passe', { ton: 'noir', duree: 600 });
+        if (!m.duo && p !== m.moi) await bande(m, nom + ' passe', { ton: 'noir', duree: 600 });
         break;
 
       case 'discard':
@@ -539,7 +541,7 @@
 
       case 'saveChance':
         jouerScene(ev);
-        if (!m.cpu) { await passage(m, p, m.noms[1 - p] + ' tire ! Tu peux l\'empêcher.', true); rendreMain(m); }
+        if (m.duo) { await passage(m, p, m.noms[1 - p] + ' tire ! Tu peux l\'empêcher.', true); rendreMain(m); }
         break;
 
       case 'goal': {
@@ -619,7 +621,7 @@
         break;
 
       case 'shootoutStart':
-        m.half = 3; m.vue = m.cpu ? 0 : null; m.tirs = [[], []]; m.sel = null; chrono(m); rendreMain(m); viderPanneau(m); dire(m, '', '');
+        m.half = 3; m.vue = m.moi; m.tirs = [[], []]; m.sel = null; chrono(m); rendreMain(m); viderPanneau(m); dire(m, '', '');
         q.main.hidden = true; q.tab.hidden = false; q.piles.hidden = true; tableauTirs(m, p); jouerScene(ev);
         await ecran(m, 'm-mitemps', f => {
           f.appendChild($('h2', '', 'Tirs au but')); grandScore(m, f);
@@ -629,8 +631,8 @@
 
       case 'over':
         m.gagnant = ev.winner; annoncer(m, 'Victoire de ' + m.noms[ev.winner]);
-        exciter(1); sonEv('victoire'); if (!m.cpu || ev.winner === 0) parle('victoire', 1.3); humeur(m, ev.winner, 'joie'); humeur(m, 1 - ev.winner, 'triste');
-        await Promise.all([jouerScene(ev), bande(m, m.cpu ? (ev.winner === 0 ? 'Victoire !' : 'Défaite') : 'Victoire !', { ton: ev.winner ? 'bleu' : 'blanc', sous: m.noms[ev.winner] + ' gagne le match', duree: 2000, rayons: !S.Scene })]);
+        exciter(1); sonEv('victoire'); if (m.duo || ev.winner === m.moi) parle('victoire', 1.3); humeur(m, ev.winner, 'joie'); humeur(m, 1 - ev.winner, 'triste');
+        await Promise.all([jouerScene(ev), bande(m, m.duo || ev.winner === m.moi ? 'Victoire !' : 'Défaite', { ton: ev.winner ? 'bleu' : 'blanc', sous: m.noms[ev.winner] + ' gagne le match', duree: 2000, rayons: !S.Scene })]);
         break;
 
       default: await jouerScene(ev);
@@ -716,8 +718,8 @@
   }
 
   function attendre(m) {
-    const st = m.g.state, nom = m.noms[1]; viderPanneau(m);
-    dire(m, nom + ' réfléchit', m.poss === 1 ? nom + ' a la balle.' : 'Tu as la balle.');
+    const nom = m.noms[1 - m.moi]; viderPanneau(m);
+    dire(m, nom + ' réfléchit', m.poss !== m.moi ? nom + ' a la balle.' : 'Tu as la balle.');
   }
 
   async function suite(m) {
@@ -730,12 +732,14 @@
         f.appendChild($('h2', '', 'Mi-temps')); grandScore(m, f);
         f.appendChild($('p', 'm-sous', 'Toutes les cartes sont remélangées. ' + m.noms[1 - st.starter] + ' engage la 2e mi-temps.'));
       }, [{ t: '2e mi-temps', v: 'ok' }]);
-      vivant(m); if (!m.cpu) { m.vue = null; rendreMain(m); }
+      vivant(m); if (m.duo) { m.vue = null; rendreMain(m); }
       return v && derouler(m, m.g.act({ type: 'continue' }));
     }
-    if (m.cpu && p === 1) return ordi(m, L);
-    if (!m.cpu && L.phase !== 'dice' && m.vue !== p) { await passage(m, p, m.dernier); rendreMain(m); }
-    if (!m.cpu && L.phase !== 'save' && st.half < 3) await camera(m, p);
+    if (m.net && m.nb < m.net.reprise) return coupRecu(m, m.net.coup(m.nb));
+    if (m.rejoue) finReprise(m);
+    if (!m.duo && p !== m.moi) return autre(m, L);
+    if (m.duo && L.phase !== 'dice' && m.vue !== p) { await passage(m, p, m.dernier); rendreMain(m); }
+    if (m.duo && L.phase !== 'save' && st.half < 3) await camera(m, p);
     vivant(m);
 
     m.attente = true; m.phase = L.phase; m.r.dataset.etat = 'attente'; m.r.dataset.phase = L.phase;
@@ -749,7 +753,7 @@
       scene('setTargets', k, t => { if (m === cur && m.attente) jouer(m, { type: 'corner', lane: t.lane }); });
     } else if (L.phase === 'dice') {
       const kind = L.dice.kind, so = kind === 'shootout';
-      dire(m, m.cpu ? 'À toi de tirer' : m.noms[p] + ', à toi de tirer', kind === 'freekick' ? 'Fais plus que le gardien. Égalité : corner.' : 'Garde ton plus haut dé, un double s\'additionne.');
+      dire(m, !m.duo ? 'À toi de tirer' : m.noms[p] + ', à toi de tirer', kind === 'freekick' ? 'Fais plus que le gardien. Égalité : corner.' : 'Garde ton plus haut dé, un double s\'additionne.');
       m.q.actions.appendChild(bouton('Lancer les dés', '', () => jouer(m, { type: 'roll' }), { a: 'roll' }));
       if (so) tableauTirs(m, p);
       if (kind === 'penalty') aide(m, 'penalty', 'Penalty : tu gardes le plus haut de tes 2 dés. Si le gardien fait moins, c\'est but. Autant, corner.');
@@ -769,14 +773,50 @@
     if (faux) { console.warn('SHUKIK : affichage recalé sur le moteur'); rendreMain(m); }
   }
 
-  async function ordi(m, L) {
-    let a; try { a = S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; }
+  // l'adversaire joue : l'ordinateur choisit, ou l'autre téléphone envoie son coup
+  async function autre(m, L) {
+    const p = L.player, nom = m.noms[p];
+    let a = null;
+    if (m.cpu) { try { a = S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; } }
     attendre(m); placer(m);
-    if (L.phase === 'dice') { dire(m, m.noms[1] + ' lance les dés', L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.'); if (L.dice.kind === 'shootout') tableauTirs(m, 1); if (L.dice.kind === 'penalty') aide(m, 'penalty2', m.noms[1] + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
-    if (L.phase === 'save') dire(m, m.noms[1] + ' plonge...', '');
+    if (L.phase === 'dice') { dire(m, nom + ' lance les dés', L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.'); if (L.dice.kind === 'shootout') tableauTirs(m, p); if (L.dice.kind === 'penalty') aide(m, 'penalty2', nom + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
+    if (L.phase === 'save') dire(m, nom + ' plonge...', '');
+    if (m.net) {
+      a = await m.net.attendre(m.nb); await porte(m);
+      return coupRecu(m, a);
+    }
     await FX.wait(a.type === 'discard' || a.type === 'pass' ? 260 + Math.random() * 160 : 500 + Math.random() * 400);
     await porte(m);
     return derouler(m, m.g.act(a));
+  }
+
+  /* ---------- à deux téléphones ---------- */
+  function coupRecu(m, a) {
+    let evs; try { evs = m.g.act(a); } catch (e) { console.error('SHUKIK, coup reçu refusé', e); return decale(m); }
+    m.nb++; return derouler(m, evs);
+  }
+  async function decale(m) { // jamais vu en test : versions du jeu différentes
+    if (m.rejoue) finReprise(m);
+    await ecran(m, 'm-mitemps', f => f.append($('h2', '', 'Match coupé'), $('p', 'm-sous', 'Vos deux téléphones ne sont plus d\'accord. Rechargez la page tous les deux, puis refaites un salon.')), [{ t: 'Accueil', v: 'ok' }]);
+    vivant(m); quit();
+  }
+  // page rechargée ou invité revenu : on rejoue le journal sans animation, puis on montre l'état présent
+  function finReprise(m) {
+    m.rejoue = false; turbo = false; FX.turbo = false; m.r.classList.remove('reprise');
+    const st = m.g.state;
+    scene('reset', { row: st.ball.row, lane: st.ball.lane }); scene('setPossession', st.possession);
+  }
+  function reseau(m, v) {
+    if (!m || !m.net || m.fini) return;
+    const a = v && v.autre, nom = m.noms[1 - m.moi];
+    if (a && a.parti && !m.parti) {
+      m.parti = true;
+      if (m.pause && m.reprendre) m.reprendre();
+      ecran(m, 'm-mitemps', f => f.append($('h2', '', 'Fin du match'), $('p', 'm-sous', nom + ' a quitté la partie.')), [{ t: 'Accueil', v: 'ok' }]).then(() => { if (m === cur && !m.fini) quit(); });
+      return;
+    }
+    const t = !v ? '' : !v.relie ? 'Connexion perdue, on réessaie...' : a && !a.la ? nom + ' ne répond plus. On l\'attend, le match est gardé.' : '';
+    if (m.q.reseau.textContent !== typo(t)) { poser(m.q.reseau, t); m.q.reseau.hidden = !t; }
   }
 
   function parade(m, L) {
@@ -802,6 +842,7 @@
     if (m !== cur || !m.attente || m.pause) return;
     let evs;
     try { evs = m.g.act(action); } catch (e) { console.error('SHUKIK, action refusée', e); son('erreur'); return; }
+    if (m.net) m.net.jouer(m.nb++, action);
     if (el) m.lache = boite(el);
     m.attente = false; m.L = null; m.q.aide.hidden = true; if (m.phase === 'save') { if (m.parade) m.parade.remove(); m.parade = null; scene('setInsets', { top: m.haut, bottom: m.bas }); }
     scene('clearTargets'); viderPanneau(m); dire(m, '', ''); if (el) placer(m);
@@ -847,13 +888,15 @@
   }
 
   function fermer(m) {
+    if (m.rejoue) { m.rejoue = false; turbo = FX.turbo = false; }
     m.fini = true; m.attente = false; FX.vider(); FX.geler(false); FX.elan(1); scene('clearTargets');
     const h = document.getElementById('hud'); if (h) h.textContent = '';
     if (cur === m) { cur = null; S.Match.game = null; }
   }
   function quit() {
     if (!cur) return;
-    fermer(cur); scene('setMode', 'menu');
+    const ligne = cur.net;
+    fermer(cur); scene('setMode', 'menu'); if (ligne) S.Reseau.quitter();
     try { S.Audio && S.Audio.ambience('menu'); } catch (e) { /* facultatif */ }
     try { S.Menus && S.Menus.show('accueil'); } catch (e) { console.warn(e); }
   }
@@ -864,14 +907,17 @@
     opt = opt || {}; opt.players = opt.players || [{ name: 'Joueur 1' }, { name: opt.mode === 'duo' ? 'Joueur 2' : 'Ordinateur' }];
     const noms = opt.players.map((j, i) => String(j.name || 'Joueur ' + (i + 1)).trim().slice(0, 14) || 'Joueur ' + (i + 1));
     const m = cur = {
-      opt: opt, noms: noms, cpu: opt.mode !== 'duo', g: S.createGame({ names: noms, format: opt.format, seed: opt.seed, starter: opt.starter }),
+      opt: opt, noms: noms, cpu: opt.mode !== 'duo' && !opt.net, duo: opt.mode === 'duo', net: opt.net || null, nb: 0, rejoue: !!(opt.net && opt.net.reprise),
+      moi: opt.mode === 'duo' ? null : opt.net ? opt.net.moi : 0, // ma place, null si on se passe le téléphone
+      g: S.createGame({ names: noms, format: opt.format, seed: opt.seed, starter: opt.starter }),
       vue: null, camera: null, mains: [[], []], cartes: new Map(), neuf: null, sel: null, L: null, attente: false, occupe: false, pause: null, ecran: null,
       sabot: 0, total: 0, half: 1, extra: 0, poss: 0, score: [0, 0], jaune: [0, 0], rouge: [false, false], tirs: [[], []], dernier: '', rapide: lire('vitesse', '1') === '2', fini: false
     };
     S.Match.game = m.g;
     Object.keys(S.CARDS).concat('back').forEach(t => { const i = new Image(); i.src = S.cardImg(t); });
     construire(m); vitesse(m);
-    scene('joueurs', m.opt.players.map(p => p.avatar)); scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, 0);
+    scene('joueurs', m.opt.players.map(p => p.avatar)); scene('setMode', 'match'); scene('reset', { row: 0, lane: 0 }); mesurer(m); camera(m, m.moi || 0);
+    if (m.rejoue) { turbo = FX.turbo = true; m.r.classList.add('reprise'); }
     try { S.Audio && S.Audio.ambience('match'); } catch (e) { /* facultatif */ }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mesurer(m));
     setTimeout(() => { if (m === cur && S.Arbitre) S.Arbitre.prechargerTout(); }, 1200); S.Audio && S.Audio.preparerVoix && S.Audio.preparerVoix(); // après l'ouverture du match, pour ne rien ralentir
@@ -879,6 +925,7 @@
   }
 
   /* ---------- entrées globales ---------- */
+  if (S.Reseau) S.Reseau.ecouter(v => reseau(cur, v));
   addEventListener('resize', () => mesurer(cur));
   addEventListener('orientationchange', () => setTimeout(() => mesurer(cur), 250));
   addEventListener('pointerdown', e => {

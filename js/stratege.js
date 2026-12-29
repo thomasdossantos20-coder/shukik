@@ -6,7 +6,8 @@
    Un tour : 1. pick  regarder 3 cartes, en garder 1 (les autres repassent sous le paquet)
              2. turn  un pas gratuit pour un joueur sans ballon (step), puis une carte (play),
                       ou jeter une carte (discard) pour faire 2 pas de plus, puis end
-   Tirs, penaltys et coups francs : aim (le tireur choisit un côté) puis dive (le gardien).
+   Carte Tir : aim (le tireur choisit un côté) puis dive (le gardien).
+   Penalty, coup franc et tirs au but : aux dés, comme dans engine.js (phase dice, action roll).
    Distance entre deux cases : lignes + couloir. La SHUKIK-ZONE touche ses 4 cases voisines.
    ===================================================================== */
 (function (S) {
@@ -39,7 +40,7 @@
       phase: 'ready', active: 0, possession: 0, ball: { row: 0, lane: 0 }, holder: 0,
       pions: [[], []], hands: [[], []], decks: [[], []], vus: null, uid: 0,
       left: 0, total: 0, pas: 0, fini: false, extraTime: false,
-      score: [0, 0], yellow: [0, 0], red: [false, false], duel: null, cotes: [[], []],
+      score: [0, 0], yellow: [0, 0], red: [false, false], duel: null, dice: null, cotes: [[], []],
       shootout: null, winner: null, stats: { shots: [0, 0], saves: [0, 0], steals: [0, 0], fouls: [0, 0] }
     };
     const photo = () => ({ pions: copie(st.pions), balle: Object.assign({}, st.ball), poss: st.possession, porteur: st.holder });
@@ -83,7 +84,7 @@
       if (st.half === 1) { st.phase = 'halftime'; st.active = 1 - st.starter; return; }
       if (st.score[0] !== st.score[1]) return finish(st.score[0] > st.score[1] ? 0 : 1);
       st.half = 3; st.shootout = { shots: [[], []] };
-      emit('shootoutStart', { player: st.starter }); viser('shootout', st.starter);
+      emit('shootoutStart', { player: st.starter }); auxDes('shootout', st.starter);
     }
     const tally = () => [0, 1].map(p => st.shootout.shots[p].filter(Boolean).length);
     function finish(w) { st.winner = w; st.phase = 'over'; emit('over', { winner: w, score: st.score.slice(), shootout: st.shootout ? tally() : null }); }
@@ -161,11 +162,12 @@
         else r.actions = r.actions.concat(coups(p), st.hands[p].map(c => ({ type: 'discard', card: c.id })));
       } else if (st.phase === 'aim') { r.duel = { kind: st.duel.kind, attacker: p }; r.actions = COTES.map(c => ({ type: 'aim', side: c })); }
       else if (st.phase === 'dive') {
-        r.duel = { kind: st.duel.kind, attacker: 1 - p, couvre: st.duel.kind === 'freekick' || st.duel.loin ? 2 : 1, loin: !!st.duel.loin };
+        r.duel = { kind: st.duel.kind, attacker: 1 - p, couvre: st.duel.loin ? 2 : 1, loin: !!st.duel.loin };
         const deux = card => COTES.map(c => ({ type: 'dive', sides: COTES.filter(x => x !== c), open: c, card: card }));
         r.actions = r.duel.couvre === 2 ? deux() : COTES.map(c => ({ type: 'dive', sides: [c] }));
-        if (st.duel.kind === 'shot' && !st.duel.loin) ['arret', 'corner'].forEach(t => { const c = st.hands[p].find(x => x.type === t); if (c) r.actions = r.actions.concat(deux(c.id)); });
-      } else if (st.phase === 'halftime') r.actions = [{ type: 'continue' }];
+        if (!st.duel.loin) ['arret', 'corner'].forEach(t => { const c = st.hands[p].find(x => x.type === t); if (c) r.actions = r.actions.concat(deux(c.id)); });
+      } else if (st.phase === 'dice') { r.dice = st.dice; r.actions = [{ type: 'roll' }]; }
+      else if (st.phase === 'halftime') r.actions = [{ type: 'continue' }];
       return r;
     }
 
@@ -180,37 +182,52 @@
         const t = c.find(y => !occupe(y)); x.row = t.row; x.lane = t.lane;
       }));
     }
-    function viser(kind, p) { st.duel = { kind: kind, loin: kind === 'shot' && !zone(st.ball) }; st.phase = 'aim'; st.active = p; if (kind !== 'shot') emit('diceReady', { kind: kind, attacker: p }); }
+    function viser(p) { st.duel = { kind: 'shot', loin: !zone(st.ball) }; st.phase = 'aim'; st.active = p; }
+    function auxDes(kind, p) { st.dice = { kind: kind, attacker: p }; st.phase = 'dice'; st.active = p; emit('diceReady', { kind: kind, attacker: p }); }
+    // penalty et tirs au but : 2 dés, le plus haut, un double s'additionne ; coup franc : 1 dé. Le gardien lance 1 dé.
+    function lancer() {
+      const de = () => 1 + Math.floor(rand() * 6), k = st.dice.kind, att = st.dice.attacker, p = 1 - att;
+      const a = k === 'freekick' ? [de()] : [de(), de()], t = a.length === 1 ? a[0] : a[0] === a[1] ? a[0] + a[1] : Math.max(a[0], a[1]), d = de();
+      const r = d > t ? 'saved' : d === t ? 'corner' : 'goal';
+      emit('dice', { kind: k, attacker: att, attack: a, attackTotal: t, defense: d, result: r });
+      if (k === 'shootout') {
+        const so = st.shootout; so.shots[att].push(r === 'goal'); const n = tally();
+        emit('shootoutShot', { player: att, result: r, tally: n, shots: copie(so.shots) });
+        const n0 = so.shots[0].length, n1 = so.shots[1].length;
+        if (n0 === n1 && n0 >= 5 && n[0] !== n[1]) return finish(n[0] > n[1] ? 0 : 1);
+        return auxDes('shootout', p);
+      }
+      st.dice = null;
+      if (r === 'goal') return marquer(att, k);
+      st.stats.saves[p]++;
+      if (r === 'corner') { emit('cornerWon', { player: att, how: k }); return auCorner(att); }
+      arreter(p, k);
+    }
+    function marquer(att, how, tir) {
+      st.score[att]++; emit('goal', { player: att, how: how, score: st.score.slice(), tir: tir });
+      engager(1 - att); place('kickoff', { player: 1 - att }); tour(1 - att);
+    }
+    function auCorner(att, cote) { // l'attaquant garde la balle, dans un coin libre
+      const x = st.pions[att][st.holder], r = G.goalRow(att), l = [-1, 1].filter(q => !occupe({ row: r, lane: q }));
+      if (l.length) { x.row = r; x.lane = l.indexOf(cote) >= 0 ? cote : l[0]; }
+      tenir(att, st.holder); place('cornerPlaced', { player: att, ball: Object.assign({}, st.ball) }); tour(1 - att);
+    }
+    function arreter(p, how, tir) {
+      tenir(p, dernier(p)); sortirZone();
+      place('saved', { player: p, how: how, ball: Object.assign({}, st.ball), tir: tir }); tour(p);
+    }
     function dernier(p) { let b = 0; st.pions[p].forEach((x, i) => { if (avance(p, x.row) < avance(p, st.pions[p][b].row)) b = i; }); return b; }
-    function resoudre(p, a) { // p garde le but
-      const att = 1 - p, k = st.duel.kind, cote = st.duel.side, c = a.card != null ? take(p, a.card) : null, pris = a.sides.indexOf(cote) >= 0;
+    function resoudre(p, a) { // carte Tir : p garde le but
+      const att = 1 - p, cote = st.duel.side, c = a.card != null ? take(p, a.card) : null, pris = a.sides.indexOf(cote) >= 0;
       if (c) emit('play', { player: p, card: c, use: c.type === 'arret' ? 'save' : 'deflect' });
       st.cotes[att].push(cote);
-      const tir = { side: cote, sides: a.sides.slice(), kind: k };
+      const tir = { side: cote, sides: a.sides.slice(), kind: 'shot' };
       emit('duel', Object.assign({ player: p, attacker: att, saved: pris }, tir));
-      if (k === 'shootout') {
-        const so = st.shootout; so.shots[att].push(!pris); const t = tally();
-        emit('shootoutShot', { player: att, result: pris ? 'saved' : 'goal', tally: t, shots: copie(so.shots), tir: tir });
-        const n0 = so.shots[0].length, n1 = so.shots[1].length;
-        if (n0 === n1 && n0 >= 5 && t[0] !== t[1]) return finish(t[0] > t[1] ? 0 : 1);
-        return viser('shootout', 1 - att);
-      }
-      if (k === 'shot') emit('shot', { player: att, tir: tir });
-      if (!pris) {
-        st.score[att]++; emit('goal', { player: att, how: k, score: st.score.slice(), tir: tir });
-        engager(p); place('kickoff', { player: p }); return tour(p);
-      }
+      emit('shot', { player: att, tir: tir });
+      if (!pris) return marquer(att, 'shot', tir);
       st.stats.saves[p]++;
-      if (c && c.type === 'corner') { // détourné : l'attaquant garde la balle, dans un coin
-        const x = st.pions[att][st.holder], r = G.goalRow(att), l = [-1, 1].filter(q => !occupe({ row: r, lane: q }));
-        emit('saved', { player: p, how: 'deflect', ball: null, tir: tir }); emit('cornerWon', { player: att, how: 'card' });
-        if (l.length) { x.row = r; x.lane = l.indexOf(cote) >= 0 ? cote : l[0]; }
-        tenir(att, st.holder); if (zone(st.ball)) { /* deux coins occupés : il reste devant le but */ }
-        place('cornerPlaced', { player: att, ball: Object.assign({}, st.ball) }); return tour(p);
-      }
-      tenir(p, dernier(p)); sortirZone();
-      place('saved', { player: p, how: c ? 'card' : k, ball: Object.assign({}, st.ball), tir: tir });
-      return tour(p);
+      if (c && c.type === 'corner') { emit('saved', { player: p, how: 'deflect', ball: null, tir: tir }); emit('cornerWon', { player: att, how: 'card' }); return auCorner(att, cote); }
+      arreter(p, c ? 'card' : 'shot', tir);
     }
 
     function act(a) {
@@ -231,6 +248,7 @@
       if (a.type === 'end') { tour(1 - p); return ev; }
       if (a.type === 'discard') { emit('discard', { player: p, card: take(p, a.card) }); st.fini = true; st.pas += REGLES.pasJeter; return ev; }
       if (a.type === 'aim') { st.duel.side = a.side; st.phase = 'dive'; st.active = 1 - p; return ev; }
+      if (a.type === 'roll') { lancer(); return ev; }
       if (a.type === 'dive') { resoudre(p, ok); return ev; }
 
       const c = take(p, a.card), use = ok.use; emit('play', { player: p, card: c, use: use, how: cible ? cible.how : null });
@@ -252,7 +270,7 @@
           }
         }
         piocher(p); // même tour : il repioche et rejoue
-      } else { st.stats.shots[p]++; viser(use, p); }
+      } else { st.stats.shots[p]++; if (use === 'shot') viser(p); else auxDes(use, p); }
       return ev;
     }
     return { stratege: true, state: st, legal: legal, act: act, geo: G, ecart: ecart,
@@ -305,8 +323,8 @@
         const k = [a.type, type, a.pion, t && t.row, t && t.lane].join(); if (vus[k]) return; vus[k] = 1;
         const x = t ? Object.assign({}, a, { target: { row: t.row, lane: t.lane } }) : a;
         if (a.use === 'shot') return voir(x, noter(g, p) + BUT * (zone(st.ball) ? .58 : .22));
-        if (a.use === 'penalty') return voir(x, noter(g, p) + BUT * .62);
-        if (a.use === 'freekick') return voir(x, noter(g, p) + BUT * .22);
+        if (a.use === 'penalty') return voir(x, noter(g, p) + BUT * .64);
+        if (a.use === 'freekick') return voir(x, noter(g, p) + BUT * .38);
         const e = essai(g); e.act(x);
         if (e.state.active !== p || e.state.half !== st.half || (e.state.phase !== 'turn' && e.state.phase !== 'pick')) return voir(x, noter(e, p));
         if (e.state.phase === 'pick') return voir(x, noter(e, p) + 9); // il a pris la balle et rejoue

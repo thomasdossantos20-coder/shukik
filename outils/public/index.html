@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Atelier du public</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.8/800-italic.css">
+<style>body{margin:20px;background:#16203c;color:#fff;font:15px sans-serif}canvas{max-width:100%;display:block;margin:12px 0}button{font:inherit;padding:8px 14px}</style></head>
+<body>
+<h1>Atelier du public</h1>
+<p>Dessine les supporters et fabrique les deux images de <code>assets/stade/</code>. Clique, puis range les fichiers téléchargés dans ce dossier.</p>
+<button id="b">Télécharger public.webp et foule.webp</button>
+<div id="v"></div>
+<script src="dessin.js"></script>
+<script>
+/* Planche « public » : 2048 x 2048. Grandes cases 160 x 232 (12 par ligne), puis petites cases 64 x 92 (32 par ligne).
+   Case = personnage * 3 + humeur (0 calme, 1 joie, 2 peine). js/public.js lit la même disposition. */
+const A = { T: 2048, W: 160, H: 232, COL: 12, w: 64, h: 92, col: 32, Y: 1624 };
+const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function planche() {
+  const c = toile(A.T, A.T), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const poser = (i, h, x, y, w, H, detail) => { const K = 4, t = toile(w * K, H * K), q = t.getContext('2d'); Dessin.supporter(q, i, h, 6, 6 * H / w, w * K - 12, detail); const m = toile(w * 2, H * 2), r = m.getContext('2d'); r.imageSmoothingQuality = 'high'; r.drawImage(t, 0, 0, w * 2, H * 2); g.drawImage(m, x, y, w, H); };
+  Dessin.GENS.forEach((s, i) => { for (let h = 0; h < 3; h++) { const k = i * 3 + h; poser(i, h, k % A.COL * A.W, Math.floor(k / A.COL) * A.H, A.W, A.H, true); poser(i, h, k % A.col * A.w, A.Y + Math.floor(k / A.col) * A.h, A.w, A.h, false); } });
+  return c;
+}
+// moins de nuances = fichier plus léger, sans perte sur les matières (WebP sans perte)
+function simplifier(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, q = (v, n) => Math.round(Math.round(v / 255 * n) / n * 255);
+  for (let i = 0; i < p.length; i += 4) { const a = p[i + 3]; if (a < 24) { p[i] = p[i + 1] = p[i + 2] = p[i + 3] = 0; continue; } const r = Math.min(254, p[i]) * .5; p[i + 1] = p[i + 1] > r ? 255 : 0; p[i + 2] = p[i + 2] > r ? 255 : 0; p[i] = q(p[i], 15); p[i + 3] = q(a, 5); }
+  // l'encre prend la matière voisine : pas de liseré clair quand l'image est réduite
+  const w = c.width, src = new Uint8Array(w * c.height); for (let i = 0, k = 0; i < p.length; i += 4, k++) src[k] = p[i + 3] && p[i] >= 30 ? 1 : 0;
+  for (let n = 0; n < 6; n++) { const pris = []; for (let k = w; k < src.length - w; k++) if (!src[k] && p[k * 4 + 3]) for (const v of [k - 1, k + 1, k - w, k + w]) if (src[v]) { pris.push(k, v); break; } for (let i = 0; i < pris.length; i += 2) { const a = pris[i] * 4, b = pris[i + 1] * 4; p[a + 1] = p[b + 1]; p[a + 2] = p[b + 2]; src[pris[i]] = 1; } }
+  g.putImageData(d, 0, 0); return c;
+}
+const hex = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16) / 255);
+const PEAU = ['#f3c39c', '#e8a878', '#d99a68', '#b87748', '#8a5534', '#5f3a24'].map(hex), POIL = ['#1d191d', '#2c1a14', '#4a2b1a', '#74482a', '#dcb56a', '#a8441f', '#9aa0b0'].map(hex);
+// mêmes calculs que le programme du jeu, pour composer les images fixes
+function habiller(src, sx, sy, w, h, tissu, peau, poil) {
+  const d = src.getContext('2d').getImageData(sx, sy, w, h), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const L = p[i] / 255, a = p[i + 1] / 255, b = p[i + 2] / 255, f = Math.min(1, L / .3), o = Math.min(1, Math.max(0, (L - .3) / .7)); for (let k = 0; k < 3; k++) { const v = (.95 * (1 - a) + tissu[k] * a) * (1 - b) + (peau[k] * (1 - a) + Math.min(1, poil[k] * 1.7) * a) * b; p[i + k] = 255 * v * f * (([.42, .46, .66][k]) * (1 - o) + o); } }
+  const c = toile(w, h); c.getContext('2d').putImageData(d, 0, 0); return c;
+}
+const BLEUS = ['#1b47ac', '#14388c', '#0f2a66', '#2a5cc4', '#18264f', '#6f93cf', '#cfd8ea', '#8f2a35', '#12182c', '#b89a4c'].map(hex), BLANCS = ['#f4f5fa', '#e2e5ee', '#c9cfdd', '#f4f5fa', '#2a2e3c', '#9aa3b8', '#15181f', '#c8202c', '#5b6a94', '#d9b34a'].map(hex);
+/* Planche « foule » : fond des tribunes, 1024 x 1024, quatre bandes répétables de 256 px :
+   bleus calmes, bleus en joie, blancs calmes, blancs en joie. */
+function foule(P) {
+  const c = toile(1024, 1024), g = c.getContext('2d'); let s = 4711; const R = () => { s = (s * 16807) % 2147483647; return (s & 0xffffff) / 0x1000000; };
+  for (let b = 0; b < 4; b++) {
+    const t = toile(1024, 256), q = t.getContext('2d'); q.fillStyle = '#070d24'; q.fillRect(0, 0, 1024, 256); q.imageSmoothingQuality = 'high'; s = 4711 + (b >> 1) * 99;
+    for (let r = 0; r < 9; r++) { const y = 30 + r * 28.5; for (let x = (r % 2) * 9; x < 1024; x += 19.7) {
+      const i = Math.floor(R() * 28), j = b & 1 && R() < .8 ? 1 : 0, k = i * 3 + j, T = (b > 1 ? BLANCS : BLEUS), e = T[Math.floor(R() * R() * 1.25 * T.length) % T.length], o = habiller(P, k % A.col * A.w, A.Y + Math.floor(k / A.col) * A.h, A.w, A.h, e, PEAU[Math.floor(R() * 6)], POIL[Math.floor(R() * 7)]), w = 34 + R() * 7, h = w * 1.45, X = x + (R() - .5) * 7, Y = y - h * .62 + (R() - .5) * 5, f = R() < .5;
+      [X, X - 1024, X + 1024].forEach(u => { if (u > 1024 || u + w < 0) return; q.save(); q.translate(u + (f ? w : 0), Y); q.scale(f ? -1 : 1, 1); q.drawImage(o, 0, 0, w, h); q.restore(); });
+    } q.fillStyle = 'rgba(5,10,32,.10)'; q.fillRect(0, 0, 1024, y + 10); }
+    g.drawImage(t, 0, b * 256);
+  }
+  return c;
+}
+let P, F; const pret = document.fonts.load('italic 800 34px "Barlow Condensed"', 'SHUKIK 0123456789').then(() => { P = simplifier(planche()); F = foule(P); v.append(apercu(), F); });
+function apercu(n0, n1, ech) { // les personnages habillés, trois humeurs l'une sous l'autre
+  n0 = n0 || 0; n1 = n1 || 28; const n = n1 - n0, c = toile(n * A.W, 3 * A.H), g = c.getContext('2d'); g.fillStyle = '#22386e'; g.fillRect(0, 0, c.width, c.height);
+  for (let i = n0; i < n1; i++) for (let h = 0; h < 3; h++) { const k = i * 3 + h, s = Dessin.GENS[i], T = i % 2 ? BLANCS : BLEUS; g.drawImage(habiller(P, k % A.COL * A.W, Math.floor(k / A.COL) * A.H, A.W, A.H, T[[0, 1, 3, 0, 5, 2][i % 6]], PEAU[(i * 5 + 1) % 6], s.gris ? POIL[6] : POIL[(i * 3) % 6]), (i - n0) * A.W, h * A.H); }
+  return c;
+}
+const bl = (c, q) => new Promise(r => c.toBlob(r, 'image/webp', q));
+b.onclick = async () => { await pret; for (const [n, c, q] of [['public.webp', P, 1], ['foule.webp', F, .8]]) { const a = document.createElement('a'); a.href = URL.createObjectURL(await bl(c, q)); a.download = n; a.click(); } };
+</script></body></html>

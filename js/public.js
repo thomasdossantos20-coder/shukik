@@ -8,7 +8,7 @@
 
    S.Public.creer(THREE, { aniso }) -> {
      gradin(places) -> Mesh     places = [{ x, y, z, camp: 0 blancs | 1 bleus, ombre: 0..1 }]
-     bande(liste)   -> Mesh     liste = [{ a, b, c, d, camp, ombre: [bas, haut], u0, u1 }], coins bas gauche, bas droit, haut droit, haut gauche
+     bande(liste)   -> Mesh     liste = [{ a, b, c, d, camp, ombre: [bas, haut], u0, u1, v: [bas, haut] }], coins bas gauche, bas droit, haut droit, haut gauche
      maj(temps, joie: [blancs, bleus], peine: [blancs, bleus], hauteurEnPixels, lumiere: 0..1)
      pret : Promise }
    ===================================================================== */
@@ -56,7 +56,7 @@
         ' float je = smoothstep(aA.w, aA.w + .05, joie), pe = smoothstep(aA.w * .8, aA.w * .8 + .05, peine) * (1. - step(.5, je));\n' +
         ' float hum = je > .5 ? 1. : pe > .5 ? 2. : 0., t = abs(aA.z), sg = sign(aA.z);\n' +
         ' vec3 cl = (cameraPosition - modelMatrix[3].xyz) * mat3(modelMatrix) - aPos;\n' + // caméra dans le repère de la tribune
-        ' float dist = length(cl), el = clamp(atan(cl.y, length(cl.xz)) * .85, 0., .8), la = clamp(atan(cl.x, cl.z) * .45, -.5, .5);\n' +
+        ' float dist = length(cl), el = clamp(atan(cl.y, length(cl.xz)) * .85, 0., .55), la = clamp(atan(cl.x, cl.z) * .45, -.5, .5);\n' +
         ' float saut = abs(sin(uT * (5.2 + ph * 2.) + ph * 40.)) * .34 * je, souffle = sin(uT * (.8 + ph) + ph * 30.) * .022;\n' +
         ' float bal = sin(uT * (je > .5 ? 4.5 + ph * 2. : .6 + ph * .5) + ph * 17.) * (je > .5 ? .07 : .018);\n' +
         ' vec2 p = vec2(position.x * t + bal * position.y, position.y * t * (1. + souffle * (1. - je)));\n' +
@@ -97,7 +97,7 @@
     }
     function bande(liste) {
       const p = [], uv = [], b = [], ix = [];
-      liste.forEach(q => { const k = p.length / 3; [q.a, q.b, q.c, q.d].forEach(e => p.push(e[0], e[1], e[2])); uv.push(q.u0, 0, q.u1, 0, q.u3 == null ? q.u1 : q.u3, 1, q.u2 == null ? q.u0 : q.u2, 1); b.push(q.camp, q.ombre[0], q.camp, q.ombre[0], q.camp, q.ombre[1], q.camp, q.ombre[1]); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); });
+      liste.forEach(q => { const k = p.length / 3; [q.a, q.b, q.c, q.d].forEach(e => p.push(e[0], e[1], e[2])); const v = q.v || [0, 1]; uv.push(q.u0, v[0], q.u1, v[0], q.u3 == null ? q.u1 : q.u3, v[1], q.u2 == null ? q.u0 : q.u2, v[1]); b.push(q.camp, q.ombre[0], q.camp, q.ombre[0], q.camp, q.ombre[1], q.camp, q.ombre[1]); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('aB', new T.Float32BufferAttribute(b, 2)); g.setIndex(ix);
       const m = new T.Mesh(g, mBande); m.visible = charge === 2; meshes.push(m); return m;
     }

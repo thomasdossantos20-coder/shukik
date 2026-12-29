@@ -581,63 +581,9 @@
       scene.add(g); flags.push({ geo: fg, x: Float32Array.from(fg.attributes.position.array), ph: flags.length });
     });
 
-    /* ---- tribunes : profil extrudé, coins en onglet, foule instanciée ---- */
-    const stands = [], publicStade = S.Public ? S.Public.creer(T, { aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) : null;
-    (function () {
-      const boardTex = cv(1024, 96, function (g, w, h) {
-        const bl = [['#0b4bd8', '#fff', 'SHUKIK'], ['#0a0a0c', '#f40612', 'SHUKIK'], ['#ffffff', '#f40612', 'SHUKIK'], ['#f40612', '#ffffff', 'SHUKIK']], cw = w / 4;
-        bl.forEach((b, i) => { g.fillStyle = b[0]; g.fillRect(i * cw, 0, cw + 1, h); g.fillStyle = b[1]; g.font = FT(84); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b[2], i * cw + cw / 2, h * .54); g.beginPath(); g.moveTo(i * cw + 4, h - 6); g.lineTo(i * cw + 46, 10); g.lineTo(i * cw + 24, h - 6); g.fill(); g.beginPath(); g.moveTo(i * cw + cw - 4, 6); g.lineTo(i * cw + cw - 46, h - 10); g.lineTo(i * cw + cw - 24, 6); g.fill(); });
-        g.fillStyle = C.noir; g.fillRect(0, 0, w, 5); g.fillRect(0, h - 5, w, 5);
-      }, { repeat: true, font: true });
-      const fascTex = cv(1024, 64, function (g, w, h) {
-        g.fillStyle = '#0a3fd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#0a2f9e'; g.fillRect(0, h - 14, w, 14); const R = seeded(9); g.fillStyle = '#fff';
-        for (let i = 0; i < 26; i++) { const x = R() * w, y = 8 + R() * 36, l = 26 + R() * 74; g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x + l, y - 6); g.lineTo(x + l * .5, y + 9); g.fill(); }
-        g.font = FT(46); g.textBaseline = 'middle'; g.fillText('SHUKIK', 120, h * .45); g.fillText('SHUKIK', 632, h * .45);
-      }, { repeat: true, font: true });
-      const star = cv(128, 128, function (g) {
-        const r = g.createRadialGradient(64, 64, 2, 64, 64, 60); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.14, 'rgba(255,244,205,1)'); r.addColorStop(.3, 'rgba(255,176,70,.55)'); r.addColorStop(1, 'rgba(255,140,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-        g.fillStyle = 'rgba(255,236,190,.9)'; [[1, 0], [0, 1]].forEach(d => { g.beginPath(); g.moveTo(64 - d[0] * 62, 64 - d[1] * 62); g.lineTo(64 + d[1] * 3.4, 64 + d[0] * 3.4); g.lineTo(64 + d[0] * 62, 64 + d[1] * 62); g.lineTo(64 - d[1] * 3.4, 64 - d[0] * 3.4); g.fill(); });
-      });
-      const flat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-      const R = seeded(31415);
-      // [côté, demi-longueur, distance du plan avant, angle]
-      [['x', L / 2 + MZ, W / 2 + MX, -Math.PI / 2, 1], ['x', L / 2 + MZ, W / 2 + MX, Math.PI / 2, -1], ['z', W / 2 + MX, L / 2 + MZ, 0, -1], ['z', W / 2 + MX, L / 2 + MZ, Math.PI, 1]].forEach(function (s, si) {
-        const h = s[1], g = new T.Group(), q = new Geo(); // repère local : face vers +z, le plan avant en z=0, profondeur vers -z
-        const seg = (d0, y0, d1, y1, c) => q.quad([-(h + d0), y0, -d0], [h + d0, y0, -d0], [h + d1, y1, -d1], [-(h + d1), y1, -d1], c);
-        seg(0, 1.15, .7, 1.15, '#2a3350');
-        seg(.7, 1.3, 9, 6.6, '#0b1636'); seg(9, 6.6, 9, 7.6, '#0a1230'); seg(9, 7.6, 7.2, 7.6, '#070d22');
-        seg(7.2, 9.3, 16, 16, '#081029'); seg(16, 16, 16, 20.4, '#11307e');
-        seg(16.6, 20.4, 3.2, 23.2, '#16223f'); seg(3.2, 23.2, 3.2, 24.3, '#5e6f95'); seg(3.2, 24.3, 16.6, 22, '#33415f');
-        for (let i = 1; i < 8; i++) { // marches
-          const d = .7 + i * 1.04, y = 1.3 + i * .66; seg(d, y + .02, d + .16, y + .05, '#142145');
-          const d2 = 7.2 + i * 1.1, y2 = 9.3 + i * .84; seg(d2, y2 + .02, d2 + .16, y2 + .05, '#142145');
-        }
-        for (let x = -h - 2; x <= h + 2; x += 5.2) { // charpente du toit
-          q.box(x, 22.1, -9.4, .22, .5, 13.4, '#3f5180'); q.box(x, 18.4, -15.6, .5, 5, .5, '#0c1c4c');
-        }
-        for (let k = 0; k < 4; k++) seg(4.6 + k * 3.2, 22.4 - k * .68, 5.0 + k * 3.2, 22.3 - k * .68, '#5a6c9c');
-        const ms = new T.Mesh(q.build(), flat); g.add(ms);
-        const bq = new Geo(), rep = 2 * h / 18; bq.quad([-h, 0, 0], [h, 0, 0], [h, 1.2, 0], [-h, 1.2, 0], '#fff', [[0, 0], [rep, 0], [rep, 1], [0, 1]]); g.add(new T.Mesh(bq.build(), new T.MeshBasicMaterial({ map: boardTex, side: T.DoubleSide })));
-        const fh = h + 7.2, fr = 2 * fh / 26, fq = new Geo(); fq.quad([-fh, 7.6, -7.2], [fh, 7.6, -7.2], [fh, 9.3, -7.2], [-fh, 9.3, -7.2], '#fff', [[0, 0], [fr, 0], [fr, 1], [0, 1]]); g.add(new T.Mesh(fq.build(), new T.MeshBasicMaterial({ map: fascTex, side: T.DoubleSide })));
-        // public : les blancs derrière le but des blancs, les bleus en face, moitié-moitié sur les côtés
-        const places = [], campDe = x => (s[0] === 'z' ? (s[4] < 0 ? 1 : 0) : (x * s[4] > 0 ? 0 : 1));
-        for (let t = 0; t < 2; t++) for (let r = 0; r < 8; r++) {
-          const d = t ? 7.6 + r * 1.06 : 1.0 + r * 1.0, y = t ? 9.55 + r * .81 : 1.45 + r * .635, hw = h + d - .6;
-          for (let x = -hw + (r % 2) * .3; x <= hw; x += .61) {
-            if (Math.abs((x + 200) % 14 - 7) < .45 || R() < .015) continue; // allées, places vides
-            places.push({ x: x, y: y, z: -d, camp: campDe(x + rnd(-1.5, 1.5)), ombre: (t ? .56 : .96) - r * (t ? .035 : .05) });
-          }
-        }
-        if (publicStade) g.add(publicStade.gradin(places));
-        // projecteurs
-        const lp = []; for (let x = -h; x <= h; x += 3.4) lp.push(x, 23.0, -3.0);
-        const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(lp, 3));
-        g.add(new T.Points(lg, new T.PointsMaterial({ map: star, size: 6.5, transparent: true, blending: T.AdditiveBlending, depthWrite: false, color: 0xffe2b0 })));
-        if (s[0] === 'x') { g.position.x = s[4] * s[2]; g.rotation.y = s[4] > 0 ? -Math.PI / 2 : Math.PI / 2; }
-        else { g.position.z = s[4] * s[2]; g.rotation.y = s[4] < 0 ? 0 : Math.PI; }
-        scene.add(g); stands.push({ g: g, ax: s[0], s: s[4], d: s[2] });
-      });
-    })();
+    /* ---- tribunes (js/stade.js) et public (js/public.js) ---- */
+    const publicStade = S.Public ? S.Public.creer(T, { aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) : null;
+    const stade = S.Stade ? S.Stade.creer(T, { Geo: Geo, cv: cv, FT: FT, seeded: seeded, W: W, L: L, MX: MX, MZ: MZ, scene: scene, publicStade: publicStade }) : null, stands = stade ? stade.stands : [];
     let excite = 0, exciteTo = 0, heureux = -1; // heureux : le camp qui fête (l'autre est déçu), -1 = tout le stade
     const joie = [0, 0], peine = [0, 0]; let lumPublic = 1; // sur le plateau, le public s'assombrit pour laisser la vedette au jeu
     function humeurs(dt) {
@@ -647,6 +593,7 @@
         joie[p] += ((triste ? 0 : excite) - joie[p]) * (1 - Math.exp(-dt * 12)); peine[p] += ((triste ? 1 : 0) - peine[p]) * (1 - Math.exp(-dt * (triste ? 3.5 : 1.6)));
       }
       lumPublic += ((view === 'board' ? .5 : 1) - lumPublic) * (1 - Math.exp(-dt * 4));
+      if (stade) stade.maj(lumPublic);
       if (publicStade) publicStade.maj(clock, joie, peine, cam.projectionMatrix.elements[5] * CHh * dpr / 2, lumPublic);
     }
 

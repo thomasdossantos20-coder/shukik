@@ -46,9 +46,13 @@
       const m = mid(cell), dir = poss === 0 ? -1 : 1, sx = m.u > .55 ? -1 : 1, cy = v => clamp(v, .06, .94);
       const home = [[m.u - .085 * sx, cy(m.v - dir * .02)], [.5 + sx * .27, cy(m.v + dir * .13)], [.5 - sx * .12, cy(m.v - dir * .17)]], away = [[m.u + .09 * sx, cy(m.v + dir * .085)], [.5 - sx * .3, cy(m.v + dir * .20)], [.5 + sx * .1, cy(m.v + dir * .24)]];
       if (!pos.length) for (let i = 0; i < 6; i++) pos.push([.5, .5]);
-      const T = poss === 0 ? home.concat(away) : away.concat(home), nums = [10, 8, 17, 9, 8, 6]; if (snap) { kf = 1; snap = false; } T.forEach((t, i) => { pos[i][0] += (t[0] - pos[i][0]) * kf; pos[i][1] += (t[1] - pos[i][1]) * kf; });
+      if (pions) { // mode Stratège : une case, un joueur
+        const l = [0, 1].map(q => [0, 1, 2].map(i => { const c = pions.pions[q][i]; if (!c) return null; const z = mid(c); return q === pions.poss && i === pions.porteur ? [z.u - .085 * sx, z.v] : [z.u, z.v]; }));
+        const T = l[0].concat(l[1]); T.forEach((t, i) => { if (!t) { pos[i][2] = true; return; } pos[i][2] = false; if (snap) { pos[i][0] = t[0]; pos[i][1] = t[1]; } pos[i][0] += (t[0] - pos[i][0]) * kf; pos[i][1] += (t[1] - pos[i][1]) * kf; }); snap = false;
+      }
+      const T = pions ? [] : poss === 0 ? home.concat(away) : away.concat(home), nums = [10, 8, 17, 9, 8, 6]; if (snap && !pions) { kf = 1; snap = false; } T.forEach((t, i) => { pos[i][0] += (t[0] - pos[i][0]) * kf; pos[i][1] += (t[1] - pos[i][1]) * kf; });
       targets.forEach(c => { const q = box(c, 5), s = .5 + .5 * Math.sin(clock * 6); g.fillStyle = 'rgba(255,255,255,' + (.18 + .3 * s) + ')'; g.fillRect(q[0], q[1], q[2], q[3]); g.strokeStyle = C.noir; g.lineWidth = 8; g.strokeRect(q[0], q[1], q[2], q[3]); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(q[0], q[1], q[2], q[3]); });
-      const kv = 11 / R.h; token(.5, 1 + kv, 2, 1); token(.5, -kv, 2, 1); pos.forEach((p, i) => token(p[0], p[1], i < 3 ? 0 : 1, nums[i]));
+      const kv = 11 / R.h; token(.5, 1 + kv, 2, 1); token(.5, -kv, 2, 1); pos.forEach((p, i) => (pions && p[2]) || token(p[0], p[1], i < 3 ? 0 : 1, nums[i]));
       const bx = X(ball.u), by = Y(ball.v), br = clamp(R.w * .034, 10, 19); if (!targets.some(c => c.row === cell.row && c.lane === cell.lane)) { g.strokeStyle = poss ? C.bleu : '#fff'; g.lineWidth = 4; g.beginPath(); g.ellipse(bx, by + br * .3, br * 1.7, br * 1.25, 0, 0, TAU); g.stroke(); }
       g.fillStyle = 'rgba(0,30,0,.35)'; g.beginPath(); g.ellipse(bx, by + br * .7, br * .9, br * .4, 0, 0, TAU); g.fill(); drawBall(bx, by - ball.h * rh, br * ball.s * (1 + ball.h * .25), ball.a);
       const midY = R.y + R.h * .5;
@@ -56,6 +60,7 @@
       if (from.ban) { const n = from.ban, k = outC(Math.min(1, n.t * 5)), s = clamp(W * .2, 54, 130), y = midY; g.save(); g.translate(0, y); g.transform(1, -.1, 0, 1, 0, W * .05); g.fillStyle = C.noir; g.fillRect(0, -s * .72, W * k, s * 1.44); g.fillStyle = n.c || C.rouge; g.fillRect(0, -s * .6, W * k, s * 1.2); g.globalAlpha = k; let q = s; g.font = F(q); q *= Math.min(1, W * .88 / g.measureText(n.txt).width); g.font = F(q); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = n.ink || '#fff'; g.fillText(n.txt, W / 2 - (1 - k) * 80, q * .06); g.restore(); }
       if (from.flash > 0 && !RM) { g.fillStyle = 'rgba(255,255,255,' + from.flash * .7 + ')'; g.fillRect(0, 0, W, H); }
     }
+    let pions = null; const engagement = () => (pions ? { row: pions.balle.row, lane: pions.balle.lane } : { row: 0, lane: 0 });
     const pos = []; let snap = true, kf = .1, tweens = [], raf = 0, last = 0, lastReal = 0, busy = null, queue = [], gen = 0;
     function T(d, fn, e) { if (asleep()) { fn && fn(1); return Promise.resolve(); } const my = gen; if (RM) d *= .6; return new Promise(r => { tweens.push({ t: 0, d: Math.max(.001, d), fn: fn, e: e, r: r, g: my }); }); }
     const asleep = () => mode === 'off' || document.hidden || flushing; let flushing = false;
@@ -83,15 +88,15 @@
       arbitre.cacher();
     }
     const E = {
-      halfStart: async e => { from.dice = null; poss = e.player; cell = { row: 0, lane: 0 }; place(); await T(.6); },
-      kickoff: async e => { poss = e.player; cell = { row: 0, lane: 0 }; place(); await T(.4); },
+      halfStart: async e => { from.dice = null; poss = e.player; cell = engagement(); place(); await T(.6); },
+      kickoff: async e => { poss = e.player; cell = engagement(); place(); await T(.4); },
       turn: async e => { poss = e.attacking ? e.player : 1 - e.player; },
-      move: async e => { poss = e.player; cell = e.from; place(); cue(e.cross ? 'transversale' : 'passe'); await fly(e.to, e.how === 'steal' ? .15 : e.cross ? 1.1 : .6, .6); },
+      move: async e => { poss = e.player; cell = e.from; place(); cue(e.cross ? 'transversale' : 'passe'); await fly(e.to, e.how === 'steal' || e.how === 'carry' ? .15 : e.cross ? 1.1 : .6, .6); },
       enterZone: async e => { from.zone = e.player; await T(.45); from.zone = -1; },
       steal: async e => { if (e.how !== 'steal') { await arbitrer(e.how === 'foul' ? 'faute' : 'horsjeu', 'sifflet', e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; return; } cue('interception'); from.flash = 1; await ban(e.how === 'steal' ? 'INTERCEPTION !' : e.how === 'offside' ? 'HORS-JEU !' : 'FAUTE !', .85, e.how === 'steal' ? '#8a55ff' : e.how === 'offside' ? '#ffdc55' : '#372d35', e.how === 'offside' ? C.encre : '#fff'); poss = e.player; },
       shot: async e => { cue('frappe'); from.flash = 1; shot = true; const v0 = ball.v, v1 = lerp(v0, goalV(e.player), .55); from.ban = { txt: 'TIR !', t: 0, c: '#cc0000' }; await T(.75, k => { ball.v = lerp(v0, v1, outC(k)); ball.s = 1 + .8 * outC(k); ball.a += .3; }); from.ban = null; await T(.25); },
       saveChance: async () => { cue('suspense'); await T(.2); },
-      goal: async e => { await strike(e.player, (Math.random() < .5 ? -1 : 1) * .09); cue('but'); from.flash = 1; await T(1.7); /* la case « But ! » est dessinée par S.FX.but */ shot = false; cell = { row: 0, lane: 0 }; poss = 1 - e.player; place(); },
+      goal: async e => { await strike(e.player, (e.tir ? e.tir.side : Math.random() < .5 ? -1 : 1) * (e.player ? -.09 : .09)); cue('but'); from.flash = 1; await T(1.7); /* la case « But ! » est dessinée par S.FX.but */ shot = false; cell = { row: 0, lane: 0 }; poss = 1 - e.player; place(); },
       saved: async e => { await strike(1 - e.player, e.how === 'deflect' ? .2 : 0); cue('arret'); from.flash = 1; await ban(e.how === 'deflect' ? 'DÉTOURNÉ !' : 'ARRÊT !', 1, e.how === 'deflect' ? '#ff7a1e' : '#0048ad'); shot = false; if (e.ball) { cell = { row: e.ball.row, lane: e.ball.lane }; poss = e.player; } else cell = { row: G.goalRow(1 - e.player), lane: 0 }; place(); },
       cornerWon: async e => { if (e.how !== 'card') { await strike(e.player, .2); cue('arret'); } from.dice = null; poss = e.player; cell = { row: G.goalRow(e.player), lane: 0 }; place(); await ban('CORNER !', .8, '#ff7a1e'); },
       cornerPlaced: async e => { poss = e.player; await fly(e.ball, .6, .45); },
@@ -120,6 +125,8 @@
       setView(p) { view = p ? 1 : 0; if (RM || asleep()) vk = view; return new Promise(r => setTimeout(r, 200)); },
       setInsets(i) { ins = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; },
       setTargets(c, f) { targets = (c || []).map(x => ({ row: x.row, lane: x.lane })); cb = f; from.dice = null; }, clearTargets() { targets = []; cb = null; cv.style.cursor = ''; },
+      cible: (x, y) => { const c = pick(x, y); return c ? { row: c.row, lane: c.lane } : null; },
+      setPawns(o, muet) { pions = o || null; if (o && !muet) { poss = o.poss; cell = { row: o.balle.row, lane: o.balle.lane }; if (!busy) { const b = mid(cell); T(.25, k => { ball.u = lerp(ball.u, b.u, k); ball.v = lerp(ball.v, b.v, k); }); } } },
       setPossession(p) { poss = p ? 1 : 0; }, play(ev) { return new Promise(r => { if (!ev || !E[ev.type]) return r(); queue.push({ ev: ev, res: r }); pump(); }); },
       setSpeed(k) { speed = clamp(+k || 1, .25, 6); },
       destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); Object.keys(L).forEach(k => el.removeEventListener(k, L[k])); cv.remove(); if (arbitre) arbitre.retirer(); },

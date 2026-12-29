@@ -44,6 +44,7 @@ SHUKIK.MATCH = {
   // nombre de cartes laissées dans le sabot à chaque mi-temps
   formats: {
     complet: { sabot: 45, label: 'Match complet', hint: '2 mi-temps de 45 cartes, les vraies règles' },
-    express: { sabot: 20, label: 'Match express', hint: '2 mi-temps de 20 cartes, pour découvrir le jeu' }
+    express: { sabot: 20, label: 'Match express', hint: '2 mi-temps de 20 cartes, pour découvrir le jeu' },
+    stratege: { sabot: 24, label: 'Stratège', hint: 'Place tes joueurs, choisis ta pioche, gagne tes duels' }
   }
 };

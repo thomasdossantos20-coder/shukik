@@ -270,7 +270,7 @@
       h('header', { class: 'jou-tete' }, retour('accueil', 'Retour à l’accueil'), h('h1', { text: 'Qui joue ?' }), boutonsSon()),
       h('div', { class: 'jou-choix' },
         radios({ cls: 'seg', legende: 'Mode de jeu', valeur: choix.mode, options: [{ v: 'cpu', t: 'Contre l’ordinateur' }, { v: 'duo', t: 'À deux sur l’écran' }], change: function (v) { choix.mode = v; memoriser(); rebatir(); } }),
-        radios({ cls: 'seg', legende: 'Durée du match', valeur: choix.format, options: Object.keys(F).map(function (k) { return { v: k, t: F[k].label }; }), change: function (v) { choix.format = v; memoriser(); majAide(); } }),
+        radios({ cls: 'seg', legende: 'Durée du match', valeur: choix.format, options: Object.keys(F).map(function (k) { return { v: k, t: F[k].label.replace(/^Match (.)/, function (_, x) { return x.toUpperCase(); }) }; }), change: function (v) { choix.format = v; memoriser(); majAide(); } }),
         aide, onglets),
       zone,
       h('footer', { class: 'jou-pied' }, go)));

@@ -13,6 +13,7 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/config.js` | Le plateau (nombre de lignes, zone de coup franc), les 55 cartes, les formats de match |
 | `js/engine.js` | Les règles du jeu |
 | `js/ai.js` | L'adversaire ordinateur |
+| `js/stratege.js` | Le mode Stratège : règles, réglages (`S.STRATEGE`) et ordinateur |
 | `js/scene.js`, `js/scene-2d.js` | Le stade 3D, les animations, et le terrain 2D de secours |
 | `js/match.js`, `js/fx.js` | L'interface du match et les effets |
 | `js/menus.js`, `js/avatar.js`, `js/rules.js` | L'accueil, les avatars, le livret de règles |

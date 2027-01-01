@@ -22,6 +22,7 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/menus.js`, `js/avatar.js`, `js/rules.js` | L'accueil, les avatars, le livret de règles |
 | `js/arbitre.js` | L'arbitre et le juge de touche animés |
 | `js/reseau.js` | Le salon en ligne. Passe par des relais MQTT publics gratuits, sans garantie de service (liste `RELAIS`). Augmenter `VERSION` si les règles changent |
+| `outils/essais/` | Les essais automatiques : captures, matchs joués par un robot, vitesse |
 | `js/audio.js` | Les bruitages, les voix et la musique |
 | `assets/cards/` | Les cartes |
 | `assets/arbitre/` | L'arbitre, rendu par les scripts de `outils/blender/` |

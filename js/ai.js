@@ -22,7 +22,7 @@
       if (by('penalty').length) return by('penalty')[0];
       // en coup franc : seulement si la main ne contient pas de tir
       const hand = st.hands[p].map(c => c.type);
-      if (by('freekick').length && !hand.includes('tir')) return by('freekick')[0];
+      if (by('freekick').length && (!hand.includes('tir') || !by('move').length)) return by('freekick')[0];
       const mv = by('move');
       if (mv.length) {
         const d = G.isCorner(b, p) ? 1 : G.dist(b, p);

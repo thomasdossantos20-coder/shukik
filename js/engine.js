@@ -138,9 +138,16 @@
         doPass(p);
       }
     }
+    // l'attaquant passe son tour : la balle change de camp, là où elle est
+    function rendre(p) {
+      if (st.possession !== p) return;
+      st.possession = 1 - p;
+      emit('rendu', { player: 1 - p, from: p });
+    }
     function doPass(p) {
       st.passes++;
       if (st.passes >= 2) return endHalf();
+      rendre(p);
       beginTurn(1 - p);
     }
     function endHalf() {
@@ -278,6 +285,7 @@
       if (a.type === 'discard') {
         const c = take(p, a.card); st.passes = 0;
         emit('discard', { player: p, card: c });
+        rendre(p);
         beginTurn(1 - p); return ev;
       }
       if (a.type === 'pass') { emit('pass', { player: p }); doPass(p); return ev; }

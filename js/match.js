@@ -268,10 +268,10 @@
     const L = m.L, p = L.player, b = m.g.state.ball, a = L.actions, adv = m.noms[1 - p];
     const use = u => a.some(x => x.use === u), jouable = a.some(x => x.type === 'play'), extra = m.g.state.extraTime;
     if (!jouable && !extra) {
-      if (L.attacking) return G.isZone(b, p) ? ['Il te faut un Tir ou une Faute', 'Jette une carte : tu piocheras au prochain tour.'] : ['Impossible d\'avancer', 'Aucune carte jouable : choisis-en une à jeter.'];
+      if (L.attacking) return G.isZone(b, p) ? ['Il te faut un Tir ou une Faute', 'Jette une carte : la balle passe à ' + adv + '.'] : ['Impossible d\'avancer', 'Jette une carte : la balle passe à ' + adv + '.'];
       return [G.isZone(b, 1 - p) ? 'Danger devant ton but !' : 'Rien pour prendre la balle', 'Aucune carte pour prendre la balle : choisis-en une à jeter.'];
     }
-    if (!jouable) return ['Plus de coup possible', 'Tu ne peux que passer.'];
+    if (!jouable) return ['Plus de coup possible', L.attacking ? 'Tu passes, la balle va à ' + adv + '.' : 'Tu ne peux que passer.'];
     if (L.attacking) {
       if (use('shot')) return ['Tire au but !', 'Tu es dans la SHUKIK-ZONE avec une carte Tir.'];
       if (use('penalty')) return ['Obtiens un penalty !', 'Ta carte Faute vaut un penalty dans la SHUKIK-ZONE.'];
@@ -298,7 +298,7 @@
     });
   }
   function dire(m, t, d) { poser(m.q.titre, t); poser(m.q.desc, d); }
-  function viderPanneau(m) { m.q.actions.textContent = ''; m.q.jeter.textContent = ''; m.q.panneau.classList.remove('avec-carte', 'second'); }
+  function viderPanneau(m) { if (m.lanceur) { m.lanceur.retirer(); m.lanceur = null; } m.q.actions.textContent = ''; m.q.jeter.textContent = ''; m.q.panneau.classList.remove('avec-carte', 'second'); }
 
   function panneau(m) {
     const L = m.L, q = m.q; viderPanneau(m);
@@ -511,6 +511,13 @@
       case 'discard':
         m.dernier = nom + ' a jeté une carte.'; annoncer(m, nom + ' jette ' + def(ev.card).label);
         await sortir(m, p, ev.card, 260); son('pose');
+        break;
+
+      case 'rendu': // l'attaquant n'a pas pu jouer : la balle change de camp
+        possession(m, p); son('interception'); FX.vibrer(20);
+        m.dernier = m.noms[ev.from] + ' n\'a pas pu jouer : la balle est à ' + nom + '.'; if (!m.duo && p !== m.moi) m.raison = 'Tu as passé ton tour.';
+        annoncer(m, 'La balle passe à ' + nom);
+        await bande(m, !m.duo && p === m.moi ? 'Balle à toi !' : 'Balle à ' + nom, { ton: p ? 'bleu' : 'blanc', sous: !m.duo && ev.from === m.moi ? 'Tu as passé ton tour' : m.noms[ev.from] + ' passe son tour', duree: 850 });
         break;
 
       case 'play': {
@@ -785,7 +792,9 @@
       const kind = L.dice.kind, so = kind === 'shootout';
       const e = m.enjeu = enjeu(m, p, kind), regle = 'Fais plus que le gardien. ' + (kind === 'freekick' ? 'Égalité : corner.' : 'Ton plus haut dé compte, un double s\'additionne.');
       dire(m, m.duo ? m.noms[p] + ', à toi de tirer' : e || 'À toi de tirer', m.duo && e ? e + ' Fais plus que le gardien.' : regle);
-      m.q.actions.appendChild(bouton('Lancer les dés', '', () => jouer(m, { type: 'roll' }), { a: 'roll' }));
+      m.q.actions.appendChild(bouton('Lancer direct', 'blanc', () => { S.gesteDes = null; jouer(m, { type: 'roll' }); }, { a: 'roll' }));
+      // ou à la main : on attrape les dés, on les secoue, on les jette
+      if (S.Lancer) m.lanceur = S.Lancer.monter(m.r, { n: kind === 'freekick' ? 1 : 2, equipe: p, haut: m.haut, bas: m.bas, de: de, jeter: g => { S.gesteDes = g; jouer(m, { type: 'roll' }); } });
       if (so) tableauTirs(m, p);
       if (kind === 'penalty') aide(m, 'penalty', 'Penalty : tu gardes le plus haut de tes 2 dés. Si le gardien fait moins, c\'est but. Autant, corner.');
     }

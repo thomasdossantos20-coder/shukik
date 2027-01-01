@@ -15,7 +15,7 @@
    ===================================================================== */
 (function (S) {
   'use strict';
-  const VERSION = 1; // à augmenter dès que les règles ou le format des coups changent
+  const VERSION = 2; // à augmenter dès que les règles ou le format des coups changent
   const RELAIS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LONG = 6; // sans I, L, O, 0, 1 : le code se dicte
   const CLE = 'shukik.salon', BAT = 3000, ABSENT = 10000, MUET = 12000, DUREE = 3 * 3600e3, MAX = 2000;

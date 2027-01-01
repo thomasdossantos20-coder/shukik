@@ -82,7 +82,7 @@
       skipDraw: [false, false],     // prochain tour sans pioche
       extraTime: false,             // temps additionnel
       passes: 0,
-      dice: null,                   // { kind:'penalty'|'freekick'|'shootout', attacker }
+      dice: null,                   // { kind:'penalty'|'freekick'|'shootout', attacker, attack, attackTotal } : attack est rempli quand le tireur a lancé
       shootout: null,               // { shots:[[],[]], turn }
       winner: null,
       stats: { shots: [0, 0], saves: [0, 0], steals: [0, 0], fouls: [0, 0] }
@@ -266,11 +266,10 @@
         emit('red', { player: p });
       }
     }
-    function rollFor(kind) {
+    // le tireur lance d'abord, puis le gardien : deux actions « roll »
+    function rollAttack(kind) {
       const a = kind === 'freekick' ? [die()] : [die(), die()];
-      const total = a.length === 1 ? a[0] : (a[0] === a[1] ? a[0] + a[1] : Math.max(a[0], a[1]));
-      const d = die();
-      return { attack: a, attackTotal: total, defense: d, result: d > total ? 'saved' : d === total ? 'corner' : 'goal' };
+      return { attack: a, attackTotal: a.length === 1 ? a[0] : (a[0] === a[1] ? a[0] + a[1] : Math.max(a[0], a[1])) };
     }
     function tally() { return [0, 1].map(p => st.shootout.shots[p].filter(Boolean).length); }
 
@@ -297,8 +296,13 @@
       }
 
       if (a.type === 'roll') {
-        const kind = st.dice.kind, att = st.dice.attacker, r = rollFor(kind);
-        emit('dice', Object.assign({ kind: kind, attacker: att }, r));
+        const kind = st.dice.kind, att = st.dice.attacker;
+        if (!st.dice.attack) {
+          Object.assign(st.dice, rollAttack(kind)); st.active = 1 - att;
+          emit('diceAttack', Object.assign({}, st.dice)); return ev;
+        }
+        const d = die(), t0 = st.dice.attackTotal, r = Object.assign({}, st.dice, { defense: d, result: d > t0 ? 'saved' : d === t0 ? 'corner' : 'goal' });
+        emit('diceDefense', r);
         if (kind === 'shootout') {
           const so = st.shootout; so.shots[att].push(r.result === 'goal');
           const t = tally();

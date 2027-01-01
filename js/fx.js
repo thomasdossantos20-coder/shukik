@@ -17,7 +17,9 @@
   let base = 1, elan = 1, gele = false, turbo = false;
   const canal = new MessageChannel(), pile = [];
   canal.port1.onmessage = function () { const f = pile.shift(); if (f) f(); };
-  const vite = () => new Promise(r => { pile.push(r); canal.port2.postMessage(0); });
+  // en turbo, on n'attend pas l'image suivante à chaque pas : une respiration tous les 60 suffit
+  let pas = 0;
+  const vite = () => ++pas % 60 ? Promise.resolve() : new Promise(r => { pile.push(r); canal.port2.postMessage(0); });
   const taux = () => (gele ? 0 : base * elan);
 
   function armer(w) {

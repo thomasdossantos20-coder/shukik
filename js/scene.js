@@ -1080,33 +1080,47 @@
       F.cam(t => ({ p: [-1.9 + Math.sin(t * .4) * .35, 1.25, b + 9.6 - outC(Math.min(1, t)) * 1.1], t: [.35, 1.45, b - 5], hf: 42, vf: 38 }), .6);
       await cx.wait(.95 * DUR);
     }
-    async function doDice(cx, ev) {
-      let s = shot && shot.ready && shot.p === ev.attacker ? shot : null; if (!s) { s = stageShot(ev.attacker, ev.kind); s.ready = true; shot = s; F0(s); }
-      function F0(s) { s.F.put(s.st, .2, s.bz + 3.6, Math.PI); s.st.loop = loopOf(() => POSE.stand); setPose(s.st, POSE.stand); }
-      const F = s.F, cz = s.bz + 1.2, two = ev.attack.length > 1, vals = [ev.attack[0], two ? ev.attack[1] : null, ev.defense], X = two ? [-2.0, -.55, 1.8] : [-1.45, 0, 1.45];
-      F.put(s.st, 3.9, s.bz + .2, Math.PI - .9); // le tireur s'écarte pour laisser lire les dés
-      F.cam(t => ({ p: [0, 7.4 - Math.min(t, 1.5) * .35, cz + 4.9 - Math.min(t, 1.5) * .25], t: [0, .1, cz - .1], hf: 45, vf: 34 }), .32); ball.pos.copy(F.v(0, BR, s.bz - 1.6)); cue('des');
-      const q0 = new T.Quaternion(), geste = S.gesteDes; S.gesteDes = null; // le coup de poignet du joueur
-      const run = dice.map(function (d, i) {
-        if (vals[i] == null) { d.g.visible = false; return null; }
-        d.equipe(i === 2 ? 1 - ev.attacker : ev.attacker); d.g.visible = i < 2; d.g.scale.setScalar(DS); const end = F.v(X[i], 0, cz + rnd(-.12, .12) + (i === 1 ? .15 : 0)), m = i < 2 ? geste : null, dx = m ? m.dx * .9 + rnd(-.12, .12) : rnd(-.35, .35) + (i === 2 ? .3 : -.2), dir = F.dir(dx, 0, -1).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[vals[i]], v3(0, 1, 0));
-        // yaw final : on garde le dé presque droit face caméra
-        q0.setFromAxisAngle(v3(0, 1, 0), rnd(-.32, .32) + (F.s > 0 ? 0 : Math.PI)); fin.premultiply(q0);
-        return { d: d, end: end, dir: dir, fin: fin, ax: v3(0, 1, 0).cross(dir).normalize(), ax2: v3(rnd(-1, 1), .3, rnd(-1, 1)).normalize(), dist: m ? 5.2 + 2.6 * m.force : 6.8, turns: m ? 6 + 7 * m.force + rnd(0, 1) : rnd(8.5, 10.5), t2: rnd(2, 4), b: m ? 1 + 1.3 * m.force : rnd(1.2, 1.9), lag: i * .07 };
-      });
-      const put = (r, k) => { // k=1 : exactement la valeur de l'événement
-        const e = 1 - Math.pow(1 - k, 2.4), m = r.d.g; m.quaternion.copy(r.fin); _q.setFromAxisAngle(r.ax, -r.turns * (1 - e)); _q2.setFromAxisAngle(r.ax2, -r.t2 * Math.pow(1 - e, 2)); m.quaternion.premultiply(_q2).premultiply(_q);
-        _m.makeRotationFromQuaternion(m.quaternion); const E = _m.elements, h = DS * (.5 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9])) - .17 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9]) - 1)), hop = Math.abs(Math.cos(Math.pow(k, .8) * Math.PI * 3.5)) * r.b * Math.pow(1 - k, 1.6);
-        m.position.copy(r.end).addScaledVector(r.dir, -r.dist * (1 - e)); m.position.y = h + hop;
-      };
-      // au-dessus de 6, le gardien ne peut plus rien : pas de suspense inutile
-      const tA = 1, tG = ev.attackTotal > 6 ? 1.3 : 1.95, g0 = tG - 1.08; let vu = 0;
-      await cx.T(tG * DUR, (e, k) => { const t = k * tG; run.forEach((r, i) => { if (!r) return; if (i < 2) put(r, clamp((t - r.lag) / (tA - .07), 0, 1)); else if (t >= g0) { r.d.g.visible = true; put(r, clamp((t - g0) / (tG - g0), 0, 1)); } }); if (vu < 1 && t >= g0) { vu = 1; cue('des'); } if (vu < 2 && t >= tA) { vu = 2; cue('de-tireur'); } });
-      cue('de-gardien');
-      run.forEach(r => { if (r) { r.d.g.quaternion.copy(r.fin); r.d.g.position.copy(r.end).setY(DS / 2); } }); bump(.08);
-      // le meilleur côté bondit
-      const win = ev.result === 'goal' ? [0, 1] : ev.result === 'saved' ? [2] : [0, 1, 2];
-      await cx.T(.26, (e, k) => run.forEach((r, i) => { if (r && win.indexOf(i) >= 0) { r.d.g.position.y = DS / 2 + Math.sin(k * Math.PI) * .5; r.d.g.scale.setScalar(DS * (1 + .14 * Math.sin(k * Math.PI))); } }));
+    // le décor des dés : le tireur s'écarte, la caméra se penche sur l'herbe
+    function tapis(ev) {
+      let s = shot && shot.ready && shot.p === ev.attacker ? shot : null;
+      if (!s) { s = stageShot(ev.attacker, ev.kind); s.ready = true; shot = s; s.st.loop = loopOf(() => POSE.stand); setPose(s.st, POSE.stand); }
+      if (s.tapis) return s;
+      const F = s.F, cz = s.tapis = s.bz + 1.2; hideDice(); s.des = [];
+      F.put(s.st, 3.9, s.bz + .2, Math.PI - .9);
+      F.cam(t => ({ p: [0, 7.4 - Math.min(t, 1.5) * .35, cz + 4.9 - Math.min(t, 1.5) * .25], t: [0, .1, cz - .1], hf: 45, vf: 34 }), .32); ball.pos.copy(F.v(0, BR, s.bz - 1.6));
+      return s;
+    }
+    // un dé lancé : i = 0, 1 pour le tireur, 2 pour le gardien
+    function preparer(s, i, val, deux, equipe, geste) {
+      const F = s.F, d = dice[i], X = deux ? [-2.0, -.55, 1.8] : [-1.45, 0, 1.45], m = geste, face = m && m.enFace ? 1 : -1;
+      d.equipe(equipe); d.g.scale.setScalar(DS);
+      const end = F.v(X[i], 0, s.tapis + rnd(-.12, .12) + (i === 1 ? .15 : 0)), dx = m ? m.dx * .9 + rnd(-.12, .12) : rnd(-.35, .35), dir = F.dir(dx, 0, face).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[val], v3(0, 1, 0));
+      fin.premultiply(new T.Quaternion().setFromAxisAngle(v3(0, 1, 0), rnd(-.32, .32) + (F.s > 0 ? 0 : Math.PI))); // presque droit face caméra
+      return s.des[i] = { d: d, end: end, dir: dir, fin: fin, ax: v3(0, 1, 0).cross(dir).normalize(), ax2: v3(rnd(-1, 1), .3, rnd(-1, 1)).normalize(), dist: m ? 5.2 + 2.6 * m.force : 6.8, turns: m ? 6 + 7 * m.force + rnd(0, 1) : rnd(8.5, 10.5), t2: rnd(2, 4), b: m ? 1 + 1.3 * m.force : rnd(1.2, 1.9), lag: i === 1 ? .07 : 0 };
+    }
+    function rouler(r, k) { // k=1 : exactement la valeur de l'événement
+      const e = 1 - Math.pow(1 - k, 2.4), m = r.d.g; m.quaternion.copy(r.fin); _q.setFromAxisAngle(r.ax, -r.turns * (1 - e)); _q2.setFromAxisAngle(r.ax2, -r.t2 * Math.pow(1 - e, 2)); m.quaternion.premultiply(_q2).premultiply(_q);
+      _m.makeRotationFromQuaternion(m.quaternion); const E = _m.elements, h = DS * (.5 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9])) - .17 * (Math.abs(E[1]) + Math.abs(E[5]) + Math.abs(E[9]) - 1)), hop = Math.abs(Math.cos(Math.pow(k, .8) * Math.PI * 3.5)) * r.b * Math.pow(1 - k, 1.6);
+      m.position.copy(r.end).addScaledVector(r.dir, -r.dist * (1 - e)); m.position.y = h + hop;
+    }
+    const arreter = r => { r.d.g.visible = true; r.d.g.quaternion.copy(r.fin); r.d.g.position.copy(r.end).setY(DS / 2); };
+    const bondir = (cx, l) => cx.T(.26, (e, k) => l.forEach(r => { r.d.g.position.y = DS / 2 + Math.sin(k * Math.PI) * .5; r.d.g.scale.setScalar(DS * (1 + .14 * Math.sin(k * Math.PI))); }));
+    async function jeterDes(cx, l, repere) {
+      cue('des'); l.forEach(r => { rouler(r, 0); r.d.g.visible = true; });
+      await cx.T(1.02 * DUR, (e, k) => l.forEach(r => rouler(r, clamp((k - r.lag) / (1 - .07), 0, 1))));
+      l.forEach(arreter); bump(.08); cue(repere);
+    }
+    const poignet = () => { const g = S.gesteDes; S.gesteDes = null; return g; };
+    async function doDiceAttack(cx, ev) {
+      const g = poignet(), s = tapis(ev), a = ev.attack, l = a.map((v, i) => preparer(s, i, v, a.length > 1, ev.attacker, g));
+      await jeterDes(cx, l, 'de-tireur');
+      await bondir(cx, a.length < 2 || a[0] === a[1] ? l : [l[a[0] > a[1] ? 0 : 1]]); // le dé qui compte bondit
+    }
+    async function doDiceDefense(cx, ev) {
+      const g = poignet(), s = tapis(ev), a = ev.attack, deux = a.length > 1;
+      a.forEach((v, i) => { if (!s.des[i]) arreter(preparer(s, i, v, deux, ev.attacker, null)); }); // reprise après un rechargement
+      const r = preparer(s, 2, ev.defense, deux, 1 - ev.attacker, g); await jeterDes(cx, [r], 'de-gardien');
+      await bondir(cx, ev.result === 'goal' ? s.des.slice(0, 2).filter(Boolean) : ev.result === 'saved' ? [r] : s.des.filter(Boolean));
       await cx.wait(.1);
     }
 
@@ -1217,7 +1231,7 @@
         const z = G.goalRow(ev.player); shot = null; bcell = { row: z, lane: 0 }; setPoss(ev.player); ball.follow = null; ballToCell(); goBoard(.6); ball.vis = false; await cx.wait(.5 * DUR);
       },
       cornerPlaced: async (cx, ev) => { ensureBoard(); ball.vis = true; setPoss(ev.player); ball.follow = null; ball.pos.y = ball.r; cue('corner'); await flying(cx, ev.ball, 3, .5 * DUR); pow(ball.pos.clone(), .2, .08); await cx.wait(.08); },
-      diceReady: doReady, dice: doDice,
+      diceReady: doReady, diceAttack: doDiceAttack, diceDefense: doDiceDefense,
       yellow: (cx, ev) => doCard(cx, ev, false), red: (cx, ev) => doCard(cx, ev, true),
       halfEnd: async (cx, ev) => { await doWhistle(cx, 2); },
       shootoutStart: async (cx, ev) => { const F = fr(ev.player), s = stageShot(ev.player, 'shootout'); s.F.put(s.st, .2, s.bz + 3.6, Math.PI); s.st.loop = loopOf(() => POSE.stand); s.ready = true; shot = s; exciteTo = .8; heureux = -1; F.cam(t => ({ p: [7.5 - outC(Math.min(1, t / 1.2)) * 4.5, 5.2 - outC(Math.min(1, t / 1.2)) * 3.6, 17 - Math.min(t, 1.2)], t: [0, 1.7, 0], hf: 46, vf: 40 }), .4); cue('sifflet'); await cx.wait(1.05 * DUR); exciteTo = .3; },
@@ -1225,8 +1239,8 @@
       over: doOver
     };
     // après l'événement : rester en cinéma (hold) ou revenir au plateau
-    const HOLD = { shot: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutStart: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1 };
-    const MAX = { shot: 3.4, goal: 7, saved: 3.2, cornerWon: 3.6, shootoutShot: 5.6, over: 3.4, dice: 3.4, halfEnd: 2.4 };
+    const HOLD = { shot: 1, saveChance: 1, diceReady: 1, diceAttack: 1, diceDefense: 1, shootoutStart: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1 };
+    const MAX = { shot: 3.4, goal: 7, saved: 3.2, cornerWon: 3.6, shootoutShot: 5.6, over: 3.4, diceAttack: 2.4, diceDefense: 2.4, halfEnd: 2.4 };
     const AFTER = { goal: ev => { bcell = { row: 0, lane: 0 }; poss = 1 - ev.player; }, saved: ev => { if (ev.ball) { bcell = { row: ev.ball.row, lane: ev.ball.lane }; poss = ev.player; } } };
 
     function pump() {

@@ -31,7 +31,7 @@
     if (!p || !p.then || turbo) return Promise.resolve();
     return new Promise(r => { const t = FX.minuterie(r, ms), f = () => { t.fin(); r(); }; p.then(f, f); });
   }
-  const DELAI = { move: 3500, shot: 5000, goal: 8500, saved: 5500, dice: 6000, cornerWon: 6000, shootoutShot: 7500, over: 5500 };
+  const DELAI = { move: 3500, shot: 5000, goal: 8500, saved: 5500, diceAttack: 4500, diceDefense: 4500, cornerWon: 6000, shootoutShot: 7500, over: 5500 };
   const jouerScene = ev => turbo ? Promise.resolve() : garde(scene('play', ev), DELAI[ev.type] || 2500);
 
   /* La scène envoie « shukik:cue » à l'instant exact (frappe, filet, sifflet...) : les sons
@@ -442,7 +442,7 @@
   const enBas = m => !!m.balle && m.balle.row > 0 && (m.balle.row <= G.N()) === (m.camera !== 1);
   const loin = m => ({ y: m.haut + libre(m) * (enBas(m) ? .30 : .80), max: libre(m) * .13 });
 
-  const CINE = { shot: 1, goal: 1, saved: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1, steal: 1, turn: 0, draw: 0, play: 0, move: 0, kickoff: 0, halfStart: 0, cornerPlaced: 0 };
+  const CINE = { shot: 1, goal: 1, saved: 1, saveChance: 1, diceReady: 1, diceAttack: 1, diceDefense: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1, steal: 1, turn: 0, draw: 0, play: 0, move: 0, kickoff: 0, halfStart: 0, cornerPlaced: 0 };
   async function evenement(m, ev, i, evs) {
     const q = m.q, p = ev.player, nom = p != null ? m.noms[p] : '';
     if (CINE[ev.type] != null && !(m.enTir && ev.type === 'draw')) m.r.classList.toggle('cine', CINE[ev.type] === 1 && !!S.Scene); // plans de cinéma : les piles s'effacent
@@ -621,9 +621,14 @@
         else await Promise.all([jouerScene(ev), bande(m, ev.kind === 'penalty' ? 'Penalty !' : 'Coup franc !', { ton: 'rouge', sous: ev.kind === 'penalty' ? '2 dés contre 1' : '1 dé contre 1', duree: 950 })]);
         break;
 
-      case 'dice':
+      case 'diceAttack':
         FX.elan(1); vitesse(m); sonEv('des');
-        await calcul(m, ev, jouerScene(ev));
+        { const sc = jouerScene(ev); await calculTireur(m, ev, sc); }
+        break;
+
+      case 'diceDefense':
+        FX.elan(1); vitesse(m); sonEv('des');
+        { const sc = jouerScene(ev); await calculGardien(m, ev, sc); }
         break;
 
       case 'shootoutShot': {
@@ -688,25 +693,49 @@
     await FX.wait(300);
   }
 
-  // les dés du tireur tombent, son total s'affiche ; puis celui du gardien, et le verdict
-  async function calcul(m, ev, sc) {
-    const c = m.q.calc, att = ev.attacker, g = 1 - att, so = ev.kind === 'shootout'; c.textContent = '';
+  // la case des scores : le tireur à gauche, le gardien à droite, le verdict dessous
+  function caseDes(m, ev) {
+    const c = m.q.calc, att = ev.attacker, a = ev.attack, dbl = a.length > 1 && a[0] === a[1]; c.textContent = '';
     const cote = (p, n, role) => {
       const d = $('div', 'm-cote attend t' + p), z = $('div', 'm-des'), t = $('strong', '', '?'), r = $('span', 'm-role', role); for (let i = 0; i < n; i++) z.appendChild($('span', 'm-de vide'));
       d.append($('span', 'm-qui', m.noms[p]), z, t, r); c.appendChild(d);
       return (des, total, dit) => { z.textContent = ''; des.forEach(x => z.appendChild(de(x))); t.textContent = total; r.textContent = typo(dit); d.classList.remove('attend'); FX.claquer(t, 1.5); };
     };
-    const a = ev.attack, dbl = a.length > 1 && a[0] === a[1], tireur = cote(att, a.length, a.length > 1 ? '2 dés' : '1 dé'), vs = $('i', 'm-vs mot', 'contre'); c.appendChild(vs);
-    const gardien = cote(g, 1, 'gardien'), fin = $('p', 'm-verdict ' + ev.result, ev.result === 'goal' ? 'Plus que le gardien : but !' : ev.result === 'saved' ? 'Moins que le gardien : arrêt' : so ? 'Égalité : pas de but' : 'Égalité : corner'); c.appendChild(fin);
+    const tireur = cote(att, a.length, a.length > 1 ? '2 dés' : '1 dé'), vs = $('i', 'm-vs mot', 'contre'); c.appendChild(vs);
+    const gardien = cote(1 - att, 1, 'gardien'), fin = $('p', 'm-verdict', '\u00a0'); c.appendChild(fin);
     c.classList.toggle('sansdes', !!S.Scene && S.Scene.kind === '3d'); // les vrais dés roulent juste au-dessus
-    c.hidden = false; c.style.top = (S.Scene ? innerHeight - m.bas - c.offsetHeight / 2 - 14 : milieu(m)) + 'px';
-    dire(m, m.noms[att] + (a.length > 1 ? ' lance ses dés' : ' lance son dé'), m.enjeu || '');
-    FX.anim(c, [{ transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 260, easing: FX.punch, fill: 'none' });
-    await quand('de-tireur', sc, 600); vivant(m); tireur(a, ev.attackTotal, a.length < 2 ? 'son dé' : dbl ? 'double : ' + a[0] + ' + ' + a[1] : 'le plus haut');
-    await quand('de-gardien', sc, 600); vivant(m); gardien([ev.defense], ev.defense, 'gardien');
-    vs.classList.remove('mot'); vs.textContent = ev.attackTotal > ev.defense ? '>' : ev.attackTotal === ev.defense ? '=' : '<'; fin.classList.add('la');
-    m.q.live.textContent = m.noms[att] + ' fait ' + ev.attackTotal + ', ' + m.noms[g] + ' fait ' + ev.defense + '. ' + fin.textContent;
-    await Promise.all([sc, FX.wait(so ? 1050 : 1350)]); c.hidden = true;
+    c.classList.toggle('serre', libre(m) < 380); c.hidden = false; c.style.top = (S.Scene ? innerHeight - m.bas - c.offsetHeight / 2 - 14 : milieu(m)) + 'px';
+    return m.calc = { gardien: gardien, vs: vs, fin: fin, tireur: () => tireur(a, ev.attackTotal, a.length < 2 ? 'son dé' : dbl ? 'double : ' + a[0] + ' + ' + a[1] : 'le plus haut') };
+  }
+  async function calculTireur(m, ev, sc) {
+    const k = caseDes(m, ev);
+    dire(m, m.noms[ev.attacker] + (ev.attack.length > 1 ? ' lance ses dés' : ' lance son dé'), m.enjeu || '');
+    FX.anim(m.q.calc, [{ transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 260, easing: FX.punch, fill: 'none' });
+    await quand('de-tireur', sc, 600); vivant(m); k.tireur(); annoncer(m, m.noms[ev.attacker] + ' fait ' + ev.attackTotal);
+    await Promise.all([sc, FX.wait(450)]);
+  }
+  async function calculGardien(m, ev, sc) {
+    const so = ev.kind === 'shootout', g = 1 - ev.attacker; if (!m.calc) caseDes(m, ev).tireur();
+    const k = m.calc; m.calc = null;
+    dire(m, m.noms[g] + ' lance son dé', '');
+    await quand('de-gardien', sc, 600); vivant(m); k.gardien([ev.defense], ev.defense, 'gardien');
+    k.vs.classList.remove('mot'); k.vs.textContent = ev.attackTotal > ev.defense ? '>' : ev.attackTotal === ev.defense ? '=' : '<';
+    k.fin.textContent = ev.result === 'goal' ? 'Plus que le gardien : but !' : ev.result === 'saved' ? 'Moins que le gardien : arrêt' : so ? 'Égalité : pas de but' : 'Égalité : corner';
+    k.fin.classList.add(ev.result, 'la'); FX.vibrer(25);
+    annoncer(m, m.noms[g] + ' fait ' + ev.defense + '. ' + k.fin.textContent);
+    await Promise.all([sc, FX.wait(so ? 1050 : 1350)]); m.q.calc.hidden = true;
+  }
+  // ce que le gardien doit faire ; moi : on lui parle directement
+  function defi(d, moi, nom) {
+    const t = d.attackTotal, so = d.kind === 'shootout', faut = moi ? 'Fais ' : nom + ' doit faire ', n = so ? t : t + 1;
+    if (t > 6) return 'Double ! Même un 6 ne suffit pas.';
+    if (!so && t === 6) return moi ? 'Il te faut un 6 pour détourner en corner.' : 'Seul un 6 sauve ' + nom + ', en corner.';
+    return faut + (n === 6 ? '6' : n + ' ou plus') + ' pour arrêter.' + (so ? '' : ' ' + t + ' : corner.');
+  }
+  // où les dés attendent : ceux du tireur au milieu, celui du gardien là où il va rouler
+  function main(m, L, face) {
+    const d = L.dice, garde = !!d.attack, b = { n: garde || d.kind === 'freekick' ? 1 : 2, equipe: L.player, gardien: garde, haut: m.haut, bas: m.bas, x: garde ? .77 : .5, y: garde ? .5 : .66, de: de };
+    return face ? S.Lancer.adverse(m.r, b) : S.Lancer.monter(m.r, Object.assign(b, { jeter: g => { S.gesteDes = g; jouer(m, { type: 'roll' }); } }));
   }
   // ce que ce tir change, dit à celui qui regarde l'écran. '' : rien de décisif.
   function enjeu(m, p, kind) {
@@ -789,16 +818,18 @@
       [-1, 1].forEach(c => m.q.actions.appendChild(bouton(c < 0 ? 'À gauche' : 'À droite', c < 0 ? 'g' : 'd', () => jouer(m, { type: 'corner', lane: aile(m, c) }), { a: 'corner', cote: c })));
       scene('setTargets', k, t => { if (m === cur && m.attente) jouer(m, { type: 'corner', lane: t.lane }); });
     } else if (L.phase === 'dice') {
-      const kind = L.dice.kind, so = kind === 'shootout';
-      const e = m.enjeu = enjeu(m, p, kind), regle = 'Fais plus que le gardien. ' + (kind === 'freekick' ? 'Égalité : corner.' : 'Ton plus haut dé compte, un double s\'additionne.');
-      dire(m, m.duo ? m.noms[p] + ', à toi de tirer' : e || 'À toi de tirer', m.duo && e ? e + ' Fais plus que le gardien.' : regle);
-      m.q.actions.appendChild(bouton('Lancer direct', 'blanc', () => { S.gesteDes = null; jouer(m, { type: 'roll' }); }, { a: 'roll' }));
-      // ou à la main : on attrape les dés, on les secoue, on les jette
-      if (S.Lancer) m.lanceur = S.Lancer.monter(m.r, { n: kind === 'freekick' ? 1 : 2, equipe: p, haut: m.haut, bas: m.bas, de: de, jeter: g => { S.gesteDes = g; jouer(m, { type: 'roll' }); } });
-      if (so) tableauTirs(m, p);
-      if (kind === 'penalty') aide(m, 'penalty', 'Penalty : tu gardes le plus haut de tes 2 dés. Si le gardien fait moins, c\'est but. Autant, corner.');
+      const kind = L.dice.kind, so = kind === 'shootout', toi = m.duo ? m.noms[p] + ', ' : '';
+      if (L.dice.attack) { // le tireur a lancé : au gardien
+        if (!m.calc) caseDes(m, L.dice).tireur();
+        dire(m, m.duo ? toi + 'arrête ce tir !' : 'Arrête ce tir !', defi(L.dice, true));
+      } else {
+        const e = m.enjeu = enjeu(m, p, kind), regle = 'Fais plus que le gardien. ' + (kind === 'freekick' ? 'Égalité : corner.' : 'Ton plus haut dé compte, un double s\'additionne.');
+        dire(m, m.duo ? toi + 'à toi de tirer' : e || 'À toi de tirer', m.duo && e ? e + ' Fais plus que le gardien.' : regle);
+        if (so) tableauTirs(m, p);
+      }
+      m.lanceur = main(m, L);
     }
-    if (clavier) { const b = m.q.actions.querySelector('button'); if (b && L.phase !== 'turn') b.focus({ preventScroll: true }); }
+    if (clavier) { const b = m.q.actions.querySelector('button') || m.r.querySelector('.m-lancer'); if (b && L.phase !== 'turn') b.focus({ preventScroll: true }); }
   }
 
   // sécurité : si l'affichage a dévié du moteur, on se recale sans bruit
@@ -819,7 +850,14 @@
     let a = null;
     if (m.cpu) { try { a = S.ai(m.g); } catch (e) { console.error('SHUKIK, ordinateur', e); a = L.actions[0]; } }
     attendre(m); placer(m);
-    if (L.phase === 'dice') { m.enjeu = enjeu(m, p, L.dice.kind); dire(m, nom + ' lance les dés', m.enjeu || (L.dice.kind === 'freekick' ? 'Son dé contre le tien.' : 'Ses 2 dés contre le tien.')); if (L.dice.kind === 'shootout') tableauTirs(m, p); if (L.dice.kind === 'penalty') aide(m, 'penalty2', nom + ' garde le plus haut de ses 2 dés. Ton gardien doit faire plus pour arrêter.'); }
+    if (L.phase === 'dice') {
+      if (L.dice.attack) { if (!m.calc) caseDes(m, L.dice).tireur(); dire(m, nom + ' garde le but', defi(L.dice, false, nom)); }
+      else { m.enjeu = enjeu(m, p, L.dice.kind); dire(m, nom + (L.dice.kind === 'freekick' ? ' lance son dé' : ' lance ses dés'), m.enjeu || 'Ensuite, à toi de lancer pour arrêter le tir.'); if (L.dice.kind === 'shootout') tableauTirs(m, p); }
+      const h = m.lanceur = main(m, L, true), vu = FX.wait(1250);
+      if (m.net) a = await m.net.attendre(m.nb);
+      await vu; await porte(m); S.gesteDes = h.lancer();
+      return m.net ? coupRecu(m, a) : derouler(m, m.g.act(a));
+    }
     if (L.phase === 'save') dire(m, nom + ' plonge...', '');
     if (m.net) {
       a = await m.net.attendre(m.nb); await porte(m);

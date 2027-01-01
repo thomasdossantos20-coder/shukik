@@ -993,18 +993,18 @@
         if (v === 2) { gk.air = k > .55; setPose(gk, clip([[0, POSE.ready], [.45, POSE.arc], [1, POSE.blown]], k)); gk.pose[1] = -clamp((k - .5) * 2, 0, 1) * 42; F.put(gk, lerp(gx0, .2, k), .5 - outC(clamp((k - .5) * 2, 0, 1)) * 1.7, 0); gk.y = Math.sin(clamp((k - .5) * 2, 0, 1) * Math.PI) * .7; return; }
         const e = outC(k); gk.air = k > .12; setPose(gk, clip([[0, POSE.ready], [.18, POSE.crouch], [.5, POSE.dive], [1, POSE.dive]], k)); gk.pose[3] = -gd * smooth(clamp(k * 2, 0, 1)) * (v ? 86 : 64); F.put(gk, gx0 + gd * 1.75 * e, .45, 0); gk.y = v ? -.95 * smooth(k) : Math.sin(k * Math.PI * .75) * .75 - .1;
       };
-      const lent = !!s.impact, fast = (lent ? .62 : .17) * DUR; // but dans le jeu : la balle entre au ralenti
+      const lent = !!s.impact, fast = (lent ? .95 : .80) * DUR, cut = lent ? .20 : .30; // la balle entre toujours au ralenti, vue de derrière le filet
       if (s.path) F.cam(t => ({ p: [F.lx(ball.pos) * .55 - sd * .5, ball.pos.y * .6 + .5, F.lz(ball.pos) + 3.2], t: [end[0] * .6, 1.5, -2], hf: 52, vf: 46, roll: sd * 5 }), .08);
-      cx.T((lent ? .95 : .62) * DUR, (e, k) => keeper(k));
-      cx.wait(fast * (lent ? .22 : .55)).then(() => { // derrière le filet
+      cx.T(fast * 1.3, (e, k) => keeper(k));
+      cx.wait(fast * cut).then(() => { // derrière le filet
         F.cam(t => ({ p: [end[0] * .40 - sd * .5, v === 1 ? .5 : .8, -5.5 - Math.min(t, .8) * .35], t: [end[0] * .9, v === 1 ? 1.35 : 1.95, 1.2], hf: v === 2 ? 40 : 46, vf: 40, roll: -sd * 7 }), 0);
       });
-      await cx.T(fast, (e, k) => { ball.pos.copy(path(!lent ? k : k < .22 ? k / .22 * .5 : .5 + (k - .22) / .78 * .5)); }, lin);
+      await cx.T(fast, (e, k) => { ball.pos.copy(path(k < cut ? k / cut * .5 : .5 + (k - cut) / (1 - cut) * .5)); }, lin);
       hitNet(p, end[0], end[1], v === 2 ? 1.25 : 1); cue('but'); flash(.8, .16); bump(.5); pow(ball.pos.clone(), .22, .16); radial(() => b, .6, { inner: .30, n: 90 }); exciteTo = 1; excite = 1; heureux = p;
       confetti(F.v(-6, 1, -5), 45, 2, 15); confetti(F.v(6, 1, -5), 45, 2, 15);
       const b2 = F.v(end[0], v === 1 ? .34 : end[1] * .86, end[2] - 1.0);
-      cx.T(.10, e => { ball.pos.lerpVectors(b, b2, e); }, outC).then(() => { ball.spin.set(-6, 0, 0); const y0 = ball.pos.y; const z2 = F.v(end[0] * .97, BR, -1.6); const f0 = ball.pos.clone(); cx.T(.55, e => { ball.pos.lerpVectors(f0, z2, e); ball.pos.y = lerp(y0, BR, e * e); }, lin); });
-      await cx.wait(.66 * DUR); trail.on = false;
+      cx.T(.26 * DUR, e => { ball.pos.lerpVectors(b, b2, e); }, outC).then(() => { ball.spin.set(-6, 0, 0); const y0 = ball.pos.y; const z2 = F.v(end[0] * .97, BR, -1.6); const f0 = ball.pos.clone(); cx.T(.72 * DUR, (e, k) => { ball.pos.lerpVectors(f0, z2, e); const c = k / .62; ball.pos.y = c < 1 ? lerp(y0, BR, c * c) : BR + Math.sin((c - 1) / .613 * Math.PI) * .16 * Math.min(1, y0); }, lin); });
+      await cx.wait(1.0 * DUR); trail.on = false;
       // célébration
       const c = saut && api3._variant == null || api3._variant === 3 ? 3 : v; celeb = { p: p, v: c }; await celebrate(cx, s, c);
     }
@@ -1086,12 +1086,13 @@
       const F = s.F, cz = s.bz + 1.2, two = ev.attack.length > 1, vals = [ev.attack[0], two ? ev.attack[1] : null, ev.defense], X = two ? [-2.0, -.55, 1.8] : [-1.45, 0, 1.45];
       F.put(s.st, 3.9, s.bz + .2, Math.PI - .9); // le tireur s'écarte pour laisser lire les dés
       F.cam(t => ({ p: [0, 7.4 - Math.min(t, 1.5) * .35, cz + 4.9 - Math.min(t, 1.5) * .25], t: [0, .1, cz - .1], hf: 45, vf: 34 }), .32); ball.pos.copy(F.v(0, BR, s.bz - 1.6)); cue('des');
-      const q0 = new T.Quaternion(), run = dice.map(function (d, i) {
+      const q0 = new T.Quaternion(), geste = S.gesteDes; S.gesteDes = null; // le coup de poignet du joueur
+      const run = dice.map(function (d, i) {
         if (vals[i] == null) { d.g.visible = false; return null; }
-        d.equipe(i === 2 ? 1 - ev.attacker : ev.attacker); d.g.visible = i < 2; d.g.scale.setScalar(DS); const end = F.v(X[i], 0, cz + rnd(-.12, .12) + (i === 1 ? .15 : 0)), dx = rnd(-.35, .35) + (i === 2 ? .3 : -.2), dir = F.dir(dx, 0, -1).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[vals[i]], v3(0, 1, 0));
+        d.equipe(i === 2 ? 1 - ev.attacker : ev.attacker); d.g.visible = i < 2; d.g.scale.setScalar(DS); const end = F.v(X[i], 0, cz + rnd(-.12, .12) + (i === 1 ? .15 : 0)), m = i < 2 ? geste : null, dx = m ? m.dx * .9 + rnd(-.12, .12) : rnd(-.35, .35) + (i === 2 ? .3 : -.2), dir = F.dir(dx, 0, -1).normalize(), fin = new T.Quaternion().setFromUnitVectors(FACE[vals[i]], v3(0, 1, 0));
         // yaw final : on garde le dé presque droit face caméra
         q0.setFromAxisAngle(v3(0, 1, 0), rnd(-.32, .32) + (F.s > 0 ? 0 : Math.PI)); fin.premultiply(q0);
-        return { d: d, end: end, dir: dir, fin: fin, ax: v3(0, 1, 0).cross(dir).normalize(), ax2: v3(rnd(-1, 1), .3, rnd(-1, 1)).normalize(), dist: 6.8, turns: rnd(8.5, 10.5), t2: rnd(2, 4), b: rnd(1.2, 1.9), lag: i * .07 };
+        return { d: d, end: end, dir: dir, fin: fin, ax: v3(0, 1, 0).cross(dir).normalize(), ax2: v3(rnd(-1, 1), .3, rnd(-1, 1)).normalize(), dist: m ? 5.2 + 2.6 * m.force : 6.8, turns: m ? 6 + 7 * m.force + rnd(0, 1) : rnd(8.5, 10.5), t2: rnd(2, 4), b: m ? 1 + 1.3 * m.force : rnd(1.2, 1.9), lag: i * .07 };
       });
       const put = (r, k) => { // k=1 : exactement la valeur de l'événement
         const e = 1 - Math.pow(1 - k, 2.4), m = r.d.g; m.quaternion.copy(r.fin); _q.setFromAxisAngle(r.ax, -r.turns * (1 - e)); _q2.setFromAxisAngle(r.ax2, -r.t2 * Math.pow(1 - e, 2)); m.quaternion.premultiply(_q2).premultiply(_q);
@@ -1225,7 +1226,7 @@
     };
     // après l'événement : rester en cinéma (hold) ou revenir au plateau
     const HOLD = { shot: 1, saveChance: 1, diceReady: 1, dice: 1, shootoutStart: 1, shootoutShot: 1, over: 1, yellow: 1, red: 1 };
-    const MAX = { shot: 3.4, goal: 5.8, saved: 3.2, cornerWon: 3.6, shootoutShot: 4.2, over: 3.4, dice: 3.4, halfEnd: 2.4 };
+    const MAX = { shot: 3.4, goal: 7, saved: 3.2, cornerWon: 3.6, shootoutShot: 5.6, over: 3.4, dice: 3.4, halfEnd: 2.4 };
     const AFTER = { goal: ev => { bcell = { row: 0, lane: 0 }; poss = 1 - ev.player; }, saved: ev => { if (ev.ball) { bcell = { row: ev.ball.row, lane: ev.ball.lane }; poss = ev.player; } } };
 
     function pump() {

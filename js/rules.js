@@ -107,7 +107,7 @@
     { id: 'tour', t: 'Le tour de jeu', c: function () {
       return regle(['move1', 'move2'], 'Tu as la balle', 'Tire une carte, puis déplace la SHUKIK-BALL vers le but adverse avec une carte Déplacement. Pose la carte jouée à côté du sabot.') +
         regle(['inter2', 'horsjeu', 'faute'], 'Ton adversaire a la balle', 'Tire une carte. Pour prendre la main, il te faut une carte de défense : pose-la à côté du sabot, puis rejoue.|Si tu n’en as pas, jette une carte et passe ton tour.') +
-        regle(['inter1'], 'Tu as la balle, mais aucun Déplacement', 'Tu peux, si tu le souhaites, avancer avec une carte Interception, du nombre de cases indiqué. Sinon, tu passes ton tour et la partie continue.');
+        regle(['inter1'], 'Tu as la balle, mais aucun Déplacement', 'Tu peux, si tu le souhaites, avancer avec une carte Interception, du nombre de cases indiqué. Sinon, tu jettes une carte, tu passes ton tour et la balle va à ton adversaire, là où elle se trouve.');
     } },
     { id: 'attaquer', t: 'Attaquer', c: function () {
       return regle(['move1', 'move2', 'move3', 'move4'], 'Avancer', 'Une carte Déplacement fait avancer la balle du nombre de cases indiqué, en direction du but adverse.') +
@@ -163,6 +163,7 @@
         '<li>Après un penalty ou un coup franc arrêté, la balle est rendue au défenseur, dans sa SHUKIK-ZONE.</li>' +
         '<li>Une carte Faute jouée en défense, pour reprendre la balle, ne donne pas de carton.</li>' +
         '<li>Pour passer ton tour, tu jettes une carte, sauf dans le temps additionnel. La mi-temps se termine quand les deux joueurs passent de suite.</li>' +
+        '<li>Si tu passes ton tour alors que tu as la balle, elle va à ton adversaire. C’est à lui d’attaquer.</li>' +
         (F.express ? '<li>Le match express garde les mêmes règles, avec ' + F.express.sabot + ' cartes dans le sabot au lieu de ' + F.complet.sabot + '.</li>' : '') + '</ul>';
     } }
   ];

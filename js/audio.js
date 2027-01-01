@@ -345,6 +345,9 @@
       k.ton({ t: 0.13, f: 150, f2: 55, d: 0.24, g: 1, out: s });
       k.cuivres(0.14, 0.42, [41, 47, 53], 0.42, s);
     } },
+    secoue: { d: 0.16, crete: 0.4, v: 0.08, f: function (k) { // deux dés qui se cognent dans la main
+      for (let i = 0; i < 3; i++) { const t = 0.004 + i * 0.03 + k.h() * 0.012, x = 2100 + k.h() * 1700; k.souffle({ t: t, f: x, q: 5, d: 0.022, g: 1.1 }); k.ton({ t: t, f: x * 0.52, f2: x * 0.47, d: 0.018, g: 0.2, type: 'triangle' }); }
+    } },
     des: { d: 1.7, crete: 0.6, v: 0.04, duck: [0.5, 1.5], f: function (k) { // dés sur table en bois : rebonds de plus en plus serrés
       const s = k.stade(0.07);
       const choc = function (t, g, x) {
@@ -516,7 +519,7 @@
     W.addEventListener('pagehide', garde(function () { sur(ctx.suspend()); }));
     // ordre de préparation : d'abord ce qu'on entend en premier
     // deux files en parallèle : une ambiance longue à calculer ne retarde jamais un effet
-    files[0] = ['tap', 'carte', 'pose', 'pioche', 'erreur', 'sifflet', 'passe', 'frappe', 'interception', 'transversale', 'suspense', 'but', 'arret', 'des', 'carton', 'corner', 'impact', 'impact_fin', 'sifflet_faute', 'zone', 'plongeon', 'drapeau', 'poteau', 'sifflet_fin', 'victoire'];
+    files[0] = ['tap', 'carte', 'pose', 'pioche', 'erreur', 'sifflet', 'passe', 'frappe', 'interception', 'transversale', 'suspense', 'but', 'arret', 'des', 'secoue', 'carton', 'corner', 'impact', 'impact_fin', 'sifflet_faute', 'zone', 'plongeon', 'drapeau', 'poteau', 'sifflet_fin', 'victoire'];
     files[1] = ['foule', 'tambours', 'clameur', 'lointain', 'claques'];
     suivant(0); setTimeout(garde(function () { suivant(1); }), 60);
   }

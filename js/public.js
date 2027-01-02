@@ -8,6 +8,7 @@
 
    S.Public.creer(THREE, { aniso }) -> {
      gradin(places) -> Mesh     places = [{ x, y, z, camp: 0 blancs | 1 bleus, ombre: 0..1 }]
+     agites(places) -> Mesh     drapeaux, écharpes et flashs pris dans les mêmes places ; un seul appel de dessin
      bande(liste)   -> Mesh     liste = [{ a, b, c, d, camp, ombre: [bas, haut], u0, u1, v: [bas, haut] }], coins bas gauche, bas droit, haut droit, haut gauche
      maj(temps, joie: [blancs, bleus], peine: [blancs, bleus], hauteurEnPixels, lumiere: 0..1)
      pret : Promise }
@@ -29,7 +30,9 @@
     ' vec3 m = mix(mix(vec3(.96,.965,.98), ti, t.g), mix(pe, min(po*1.75, vec3(1.)), t.g), t.b);\n' +
     ' float encre = clamp(t.r/.3, 0., 1.), jour = clamp((t.r-.3)/.7, 0., 1.);\n' +
     ' return m * encre * mix(vec3(.36,.40,.62), vec3(1.), jour) + vec3(.012,.018,.05)*(1.-encre); }\n' +
-    'uniform float uLum;\nvec3 profondeur(vec3 c, float o) { o *= uLum; return c * mix(vec3(.05,.09,.27), vec3(1.), o) + vec3(.004,.010,.045) * (1. - o); }\n';
+    'uniform float uLum;\nvec3 profondeur(vec3 c, float o) { o *= uLum; return c * mix(vec3(.05,.09,.27), vec3(1.05,1.01,.93), o) + vec3(.004,.010,.045) * (1. - o); }\n' +
+    // les dessins sont peints en couleurs d'écran : on repasse en lumière, et three.js convertit selon la cible (écran ou image de travail)
+    'vec4 sortie(vec3 c) { c = clamp(c, 0., 1.); return vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }\n';
 
   function creer(T, opt) {
     const U = { uT: { value: 0 }, uJoie: { value: new T.Vector2() }, uPeine: { value: new T.Vector2() }, uH: { value: 450 }, uLum: { value: 1 }, uMap: { value: null }, uFoule: { value: null } };
@@ -50,7 +53,7 @@
     const mPlace = new T.ShaderMaterial({
       uniforms: U, side: T.DoubleSide,
       vertexShader: 'attribute vec3 aPos; attribute vec4 aA; attribute vec4 aTi; attribute vec4 aPe; attribute vec4 aPo;\n' +
-        'uniform float uT, uH; uniform vec2 uJoie, uPeine; varying vec2 vUv; varying vec3 vTi, vPe, vPo; varying float vO;\n' +
+        'uniform float uT, uH; uniform vec2 uJoie, uPeine; varying vec2 vUv; varying vec3 vTi, vPe, vPo; varying vec2 vO;\n' +
         'void main() {\n' +
         ' float ph = aA.y, camp = step(.5, aPe.a), joie = mix(uJoie.x, uJoie.y, camp), peine = mix(uPeine.x, uPeine.y, camp);\n' +
         ' float je = smoothstep(aA.w, aA.w + .05, joie), pe = smoothstep(aA.w * .8, aA.w * .8 + .05, peine) * (1. - step(.5, je));\n' +
@@ -65,9 +68,11 @@
         ' float cas = aA.x * 3. + hum, px = 1.96 * t * uH / dist; vec2 c = vec2(position.x / 1.35 * sg + .5, 1. - position.y / 1.96);\n' +
         ' if (px > 104.) vUv = (vec2(mod(cas, 12.), floor(cas / 12.)) + c) * vec2(160., 232.) / 2048.;\n' +
         ' else vUv = (vec2(mod(cas, 32.), floor(cas / 32.)) + c) * vec2(64., 92.) / 2048. + vec2(0., 1624. / 2048.);\n' +
-        ' vTi = aTi.rgb; vPe = aPe.rgb; vPo = aPo.rgb; vO = aTi.a; gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.); }',
-      fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying vec3 vTi, vPe, vPo; varying float vO;\n' + HABITS +
-        'void main() { vec4 t = texture2D(uMap, vUv, -.6); if (t.a < .5) discard; gl_FragColor = vec4(profondeur(habiller(t, vTi, vPe, vPo), vO), 1.); }'
+        ' vTi = aTi.rgb; vPe = aPe.rgb; vPo = aPo.rgb; vO = vec2(aTi.a, position.y / 1.96); gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.); }',
+      fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying vec3 vTi, vPe, vPo; varying vec2 vO;\n' + HABITS +
+        'void main() { vec4 t = texture2D(uMap, vUv, -.6); if (t.a < .5) discard; \n' +
+        ' float h = vO.y, o = vO.x * mix(.42, 1., smoothstep(.10, .62, h));\n' + // le rang de devant fait de l'ombre ; têtes et épaules prennent les projecteurs
+        ' vec3 c = habiller(t, vTi, vPe, vPo); c *= 1. + vec3(.30, .20, .04) * smoothstep(.45, .9, h) * vO.x; gl_FragColor = sortie(profondeur(c, o));\n #include <colorspace_fragment>\n }'
     });
     const mBande = new T.ShaderMaterial({
       uniforms: U, side: T.DoubleSide,
@@ -77,8 +82,43 @@
         'void main() { vec2 c = floor(vUv * vec2(52., 9.)); float r = h(c), j = step(.5, vB.x) > .5 ? uJoie.y : uJoie.x, e = step(.1 + r * .8, j);\n' +
         ' float s = e * abs(sin(uT * (5. + r * 2.) + r * 20.)) * .012, v = clamp(1. - vUv.y + s, .004, .996), l = (step(.5, vB.x) > .5 ? 0. : .5);\n' +
         ' vec2 q = vec2(vUv.x, 0.), dx = dFdx(vec2(vUv.x, vUv.y * .25)), dy = dFdy(vec2(vUv.x, vUv.y * .25)); q.y = l + (v + e) * .25;\n' +
-        ' gl_FragColor = vec4(profondeur(textureGrad(uFoule, q, dx, dy).rgb * 1.12, vB.y), 1.); }'
+        ' gl_FragColor = sortie(profondeur(textureGrad(uFoule, q, dx, dy).rgb * 1.12, vB.y));\n #include <colorspace_fragment>\n }'
     });
+
+    /* drapeaux (0), écharpes tendues (1) et flashs d'appareils photo (2) : une petite grille, placée et animée par le shader */
+    const calme = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const mAgite = new T.ShaderMaterial({
+      uniforms: U, side: T.DoubleSide,
+      vertexShader: 'attribute float aM; attribute vec4 iP, iB; uniform float uT, uH; uniform vec2 uJoie, uPeine; varying vec3 vC; varying vec4 vD;\n' +
+        'float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }\n' +
+        'void main() { float camp = step(.5, iB.z), j = mix(uJoie.x, uJoie.y, camp), tr = mix(uPeine.x, uPeine.y, camp), ph = iB.x * 6.283, v = 1.3 + iB.x * .7 + j * 2.6, x = position.x, y = position.y, pl = 0.; vec3 q;\n' +
+        ' if (iP.w < .5) { float a = sin(uT * v + ph) * mix(.16, .55, j) * (1. - .7 * tr), l = 2.9 - tr * 1.1, c = cos(a), s = sin(a);\n' + // la hampe balance, l'étoffe suit
+        '  if (aM > .5) q = vec3((x - .5) * .05 + s * y * l, c * y * l, 0.);\n' +
+        '  else { float o = x * 5.5 - uT * (v * 2.2 + 2.) + ph; pl = cos(o) * (.3 + .7 * x); q = vec3(s * l + (c * x * 1.55 + s * (y - 1.) * 1.0) * iB.y, c * l + ((y - 1.) * 1.0 * c - x * .28 * (1. - .6 * j) - s * x * .5) * iB.y + sin(o * .7) * .05 * x, sin(o) * .17 * x); } }\n' +
+        ' else if (iP.w < 1.5) { float k = x * 2. - 1., o = x * 7. - uT * 3.2 + ph, up = smoothstep(.2, .6, j) * (1. - tr); pl = cos(o) * .6;\n' +
+        '  q = aM > .5 ? vec3(0.) : vec3(k * .62 + sin(uT * v + ph) * .10, 1.25 + up * .62 + (y - .5) * .24 - .12 * (1. - k * k) + sin(o) * .025 + up * abs(sin(uT * 5. + ph)) * .2, .30 + sin(o) * .05); }\n' +
+        (calme ? ' else q = vec3(0.);\n' : ' else { float t = floor(uT * 11.), f = step(1. - mix(.0016, .007, j), h(vec2(t * .013 + iB.x * 7.1, iB.x * 3.7))), d = distance(cameraPosition, (modelMatrix * vec4(iP.xyz, 1.)).xyz), r = max(.55, 13. * d / uH * .5) * f * step(aM, .5);\n  q = vec3((x - .5) * r, 1.55 + (y - .5) * r, .4); }\n') +
+        ' vC = vec3(x, y, aM); vD = vec4(iP.w, iB.z, iB.x, clamp(iB.w, 0., 1.) * (1. + pl * .22)); gl_Position = projectionMatrix * modelViewMatrix * vec4(iP.xyz + q, 1.); }',
+      fragmentShader: 'varying vec3 vC; varying vec4 vD;\n' + HABITS +
+        'void main() { vec2 p = vC.xy; vec3 c; float b = step(.5, vD.y), n = fract(vD.z * 7.31), pli = vD.w;\n' +
+        ' if (vD.x > 1.5) { vec2 a = abs(p - .5) * 2.; if (a.x * a.y > .035 * (1. - max(a.x, a.y)) + .006 || max(a.x, a.y) > .98) discard; c = vec3(1., .98, .92); }\n' + // étoile à quatre branches
+        ' else { vec3 bl = vec3(.95, .965, 1.), bu = vec3(.07, .25, .78), no = vec3(.08, .09, .14), f = mix(bl, bu, b), m = mix(n > .5 ? no : bu, bl, b);\n' +
+        '  if (vC.z > .5) c = vec3(.55, .57, .66);\n' +
+        '  else if (vD.x > .5) c = mix(f, m, step(.5, fract(p.x * 4.))) * step(.05, p.y) * step(p.y, .95);\n' +
+        '  else { float g = n < .30 ? step(abs(p.y - .5), .17) : n < .55 ? step(abs(p.x - p.y), .16) : n < .8 ? step(.5, fract(p.x * 1.5)) : max(step(abs(p.y - .5), .11), step(abs(p.x - .36), .08)); c = mix(f, m, g); c *= step(.02, p.x) * step(p.x, .975) * step(.035, p.y) * step(p.y, .965); }\n' +
+        '  c = profondeur(c * (pli > .62 ? 1. : .72), min(1., pli + .12)); }\n' +
+        ' gl_FragColor = sortie(c);\n #include <colorspace_fragment>\n }'
+    });
+    const grille = (() => { const p = [], m = [], ix = [], n = 8; for (let j = 0; j < 4; j++) for (let i = 0; i <= n; i++) { p.push(i / n, j / 3, 0); m.push(0); } for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i; ix.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1); } const k = m.length; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(e => { p.push(e[0], e[1], 0); m.push(1); }); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); return { p: p, m: m, ix: ix }; })();
+    function agites(places) {
+      const R = hasard(graine += 311), P = [], Q = [], n = places.length, pose = (type, nb, filtre) => { for (let i = 0, k = 0; k < nb && i < nb * 30; i++) { const e = places[Math.floor(R() * n)]; if (!filtre(e)) continue; k++; P.push(e.x, e.y, e.z + (type ? .05 : .12), type); Q.push(R(), .8 + R() * .5, e.camp, e.ombre); } };
+      pose(0, 15, e => e.ombre > .4); pose(1, 26, e => e.ombre > .5); pose(2, 34, e => true);
+      const g = new T.InstancedBufferGeometry(); g.instanceCount = P.length / 4; g.setAttribute('position', new T.Float32BufferAttribute(grille.p, 3)); g.setAttribute('aM', new T.Float32BufferAttribute(grille.m, 1)); g.setIndex(grille.ix);
+      g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array(P), 4)); g.setAttribute('iB', new T.InstancedBufferAttribute(new Float32Array(Q), 4)); entourer(g, places); return new T.Mesh(g, mAgite);
+    }
+    function entourer(g, places) { // sphère englobante calculée à la main : les tribunes dans le dos de la caméra ne sont pas dessinées
+      const b = new T.Box3(), v = new T.Vector3(); places.forEach(e => b.expandByPoint(v.set(e.x, e.y + 1, e.z))); g.boundingSphere = b.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 3;
+    }
 
     let graine = 31415;
     function gradin(places) {
@@ -93,7 +133,7 @@
       const g = new T.InstancedBufferGeometry(); g.instanceCount = n;
       g.setAttribute('position', new T.Float32BufferAttribute([-.675, 0, 0, .675, 0, 0, .675, 1.96, 0, -.675, 1.96, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       const at = (nom, tab, k, nrm) => g.setAttribute(nom, new T.InstancedBufferAttribute(tab, k, nrm)); at('aPos', pos, 3); at('aA', A, 4); at('aTi', ti, 4, true); at('aPe', pe, 4, true); at('aPo', po, 4, true);
-      const m = new T.Mesh(g, mPlace); m.frustumCulled = false; m.visible = charge === 2; meshes.push(m); return m;
+      entourer(g, places); const m = new T.Mesh(g, mPlace); m.visible = charge === 2; meshes.push(m); return m;
     }
     function bande(liste) {
       const p = [], uv = [], b = [], ix = [];
@@ -101,7 +141,7 @@
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('aB', new T.Float32BufferAttribute(b, 2)); g.setIndex(ix);
       const m = new T.Mesh(g, mBande); m.visible = charge === 2; meshes.push(m); return m;
     }
-    return { gradin: gradin, bande: bande, pret: pret, maj(t, j, p, h, lum) { U.uT.value = t; U.uLum.value = lum; U.uJoie.value.set(j[0], j[1]); U.uPeine.value.set(p[0], p[1]); U.uH.value = h; } };
+    return { gradin: gradin, agites: agites, bande: bande, pret: pret, maj(t, j, p, h, lum) { U.uT.value = t; U.uLum.value = lum; U.uJoie.value.set(j[0], j[1]); U.uPeine.value.set(p[0], p[1]); U.uH.value = h; } };
   }
   S.Public = { creer: creer };
 })(window.SHUKIK = window.SHUKIK || {});

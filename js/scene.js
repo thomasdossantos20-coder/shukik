@@ -388,6 +388,13 @@
       retChute: P({ rx: -92, sp: 26, hx: 36, aR: [-40, 58, 30], aL: [-40, 58, 30], lR: [70, 10, 40, -10], lL: [52, 14, 72, 0] }),
       teteArme: P({ rx: 34, sp: -6, hx: -34, aR: [-30, 60, 40], aL: [-30, 60, 40], lR: [-20, 8, 60, -30], lL: [20, 8, 50, -20] }),
       teteFrappe: P({ rx: 70, sp: 6, hx: -30, aR: [-24, 74, 22], aL: [-24, 74, 22], lR: [-14, 9, 26, -40], lL: [-4, 11, 58, -40] }),
+      // coup du scorpion : à plat ventre en l'air, le talon passe au-dessus du dos ; puis reprise en pivot, la jambe à l'horizontale
+      scorArme: P({ rx: 44, sp: -8, hx: -28, aR: [64, 58, 34], aL: [64, 58, 34], lR: [-6, 8, 92, -30], lL: [4, 10, 46, -20] }),
+      scorFrappe: P({ rx: 84, sp: -28, hx: -42, aR: [92, 62, 20], aL: [92, 62, 20], lR: [-66, 6, 34, -40], lL: [-16, 14, 64, -40] }),
+      pivArme: P({ rz: 14, sp: 12, st: -30, hx: 4, aR: [-50, 66, 40], aL: [40, 84, 30], lR: [-24, 46, 96, -30], lL: [10, 6, 34] }),
+      pivFrappe: P({ rz: 40, sp: 16, st: 24, hx: -4, aR: [-46, 84, 16], aL: [26, 104, 12], lR: [62, 50, 6, -40], lL: [-10, 8, 44, -24] }),
+      avion: P({ rx: 88, sp: -16, hx: -44, aR: [30, 100, 6], aL: [30, 100, 6], lR: [-14, 12, 24, -40], lL: [-14, 12, 24, -40] }), // glissade sur le ventre
+      groupe: P({ sp: 40, hx: 24, aR: [70, 16, 70], aL: [70, 16, 70], lR: [112, 12, 122, 10], lL: [112, 12, 122, 10] }), // salto
       cup: P({ sp: -12, hx: -16, aR: [166, 12, 14], aL: [166, 12, 14], lR: [6, 11, 10], lL: [-4, 11, 10] })
     };
     function runPose(ph, o) {
@@ -856,9 +863,9 @@
     function hands(c, out) { c.g.updateMatrixWorld(true); c.b.haR.getWorldPosition(out); c.b.haL.getWorldPosition(_b); return out.add(_b).multiplyScalar(.5); }
 
     const SPOT = { shot: 10.5, penalty: 8.5, shootout: 8.5, freekick: 13 };
-    // met en place tireur, gardien, figurants. renvoie le décor du tir
+    // met en place tireur, gardien, figurants. renvoie le décor du tir. C'est toujours le joueur à l'avatar qui tire
     function stageShot(p, kind) {
-      const F = fr(p), a = teams[p], d = teams[1 - p], gk = keepers[1 - p], bz = SPOT[kind], c = F.v(0, 0, bz - 3); cine(c.x, c.z, 15);
+      const F = fr(p), a = teams[p].slice().sort((x, y) => x.rang - y.rang), d = teams[1 - p], gk = keepers[1 - p], bz = SPOT[kind], c = F.v(0, 0, bz - 3); cine(c.x, c.z, 15);
       const st = actor(a[0]); actor(gk, loopOf(readyPose)); F.put(gk, 0, .5, 0); setPose(gk, POSE.ready);
       ball.vis = true; ball.pos.copy(F.v(0, BR, bz)); ball.spin.set(0, 0, 0);
       if (kind === 'shot') { // ça revient de partout
@@ -884,61 +891,106 @@
     function camBehind(s, dur) { // derrière le tireur, assez loin pour le voir en entier (cadrage de la carte Tir)
       const b = s.bz; s.F.cam(t => ({ p: [-1.75 + t * .10, .72, b + 7.1 - Math.min(t, 1) * 1.5], t: [.35, 1.75, b - 6], hf: 42, vf: 44, roll: -5 }), dur);
     }
-    /* L'action du but : un ailier centre, le tireur reprend. La fin du geste passe au ralenti.
-       geste 0 : retournée, 1 : tête plongeante, 2 : reprise en course. Au hasard, jamais deux fois de suite le même. */
-    let dernierGeste = -1;
-    function choisirGeste() {
-      if (api3._geste != null) return dernierGeste = api3._geste;
-      const l = [0, 1, 2].filter(g => g !== dernierGeste); return dernierGeste = l[Math.floor(Math.random() * l.length)];
+    /* L'action du but. Trois façons d'amener la balle, six gestes : au hasard, jamais l'un des deux derniers.
+       centre de l'ailier -> 0 retournée, 1 tête plongeante, 2 reprise de volée, 3 coup du scorpion
+       balle au pied      -> 4 il saute le tacle et frappe        une-deux -> 5 reprise en pivot
+       Rythme : tout va vite, sauf les derniers centièmes avant l'impact. */
+    const auSort = n => { const vus = []; return () => { const l = Array.from({ length: n }, (x, i) => i).filter(i => vus.indexOf(i) < 0), v = l[Math.floor(Math.random() * l.length)]; vus.push(v); if (vus.length > 2) vus.shift(); return v; }; };
+    const tireGeste = auSort(6), tireFin = auSort(6), tireFete = auSort(6);
+    const suivre = (st, q0) => { setPose(st, clip([[0, POSE.strike], [.3, POSE.follow], [.55, POSE.follow], [1, POSE.settle]], q0)); st.y = Math.sin(Math.min(1, q0 * 1.4) * Math.PI) * .16; };
+    function impact(s, but) { // la frappe claque
+      const F = s.F; s.impact = but.clone(); ball.pos.copy(but);
+      cue('frappe'); flash(.6, .12); pow(but.clone(), .22, .17); radial(() => but, .4, { ink: true, inner: .24, n: 95 }); bump(.45); burst(but.clone(), F.dir(0, .4, .4), 26, ['#ffffff', C.noir, '#ffdc55', '#fff'], 9);
     }
+    // la balle laisse des étincelles derrière elle
+    const comete = (cx, d, n) => cx.T(d, () => burst(ball.pos.clone(), v3(0, .2, 0), n || 1, ['#ffffff', '#ffc24a', '#ff7a1e'], 2.4));
+    const poseA = (s, x, z, yaw, y, pose, os, dx) => { const st = s.st; s.F.put(st, x, z, yaw); st.air = true; st.y = y; setPose(st, pose); applyChar(st); st.g.updateMatrixWorld(true); const b = new T.Vector3(); st.b[os].getWorldPosition(b); b.add(dx); st.y = 0; st.air = false; st.loop = null; return b; }; // là où sera vraiment le pied (ou le front)
+
     async function action(cx, s) {
-      const F = s.F, st = s.st, bz = s.bz, sd = s.side, geste = choisirGeste(), ail = s.a[1], ax = -sd * 6.6, az = bz - 2.2, ret = geste === 0, tete = geste === 1;
-      const yaw = ret ? 0 : Math.PI, os = tete ? 'head' : 'anR', x1 = ret ? .1 : tete ? 0 : .20, z1 = ret ? bz - .5 : bz + .5, y1 = ret ? .75 : -.05;
-      // point d'impact : là où sera vraiment le pied (ou le front) au bout du geste
-      let but;
-      if (geste === 2) but = F.v(0, BR, bz);
-      else {
-        F.put(st, x1, z1, yaw); st.air = true; st.y = y1; setPose(st, ret ? POSE.retFrappe : POSE.teteFrappe); applyChar(st); st.g.updateMatrixWorld(true);
-        but = new T.Vector3(); st.b[os].getWorldPosition(but); but.add(ret ? F.dir(0, .34, -.12) : F.dir(0, .16, -.52));
-      }
-      s.impact = but; st.y = 0; st.air = false; st.loop = null;
+      const g = api3._geste != null ? api3._geste : tireGeste(); s.geste = g;
+      await (g === 4 ? balleAuPied : g === 5 ? uneDeux : centre)(cx, s, g);
+      await cx.wait((g === 0 || g === 3 ? .09 : .05) * DUR); // l'impact respire
+    }
+
+    async function centre(cx, s, geste) {
+      const F = s.F, st = s.st, bz = s.bz, sd = s.side, ail = s.a[1], ax = -sd * 6.6, az = bz - 2.2, ret = geste === 0, tete = geste === 1, vol1 = geste === 2, scor = geste === 3, plat = tete || scor;
+      const x1 = ret || scor ? .1 : tete ? 0 : .20, z1 = ret ? bz - .5 : bz + .5, y1 = ret ? .75 : scor ? .30 : -.05;
+      const but = vol1 ? F.v(0, BR, bz) : ret ? poseA(s, x1, z1, 0, y1, POSE.retFrappe, 'anR', F.dir(0, .34, -.12)) : tete ? poseA(s, x1, z1, Math.PI, y1, POSE.teteFrappe, 'head', F.dir(0, .16, -.52)) : poseA(s, x1, z1, Math.PI, y1, POSE.scorFrappe, 'anR', F.dir(0, .36, -.05));
+      st.loop = null;
       // les défenseurs reviennent à l'arrière-plan, jamais devant l'objectif
       F.put(s.d[0], -sd * 3.4, bz - 3.4, Math.PI - sd * .5); F.put(s.d[1], -sd * 5.4, bz - 5.6, Math.PI - sd * .5);
       // 1. le centre, vu derrière l'ailier
-      ail.loop = null; F.put(ail, ax - sd * .1, az + .75, Math.PI - sd * .5 + (sd > 0 ? 1.9 : -1.9)); const cible = Math.atan2(-ax, bz - az); ail.yaw = cible + (F.s > 0 ? 0 : Math.PI);
-      const p0 = F.v(ax + sd * .75, BR, az + .2), vol = q => { const v = p0.clone().lerp(but, q); v.y += Math.sin(q * Math.PI) * (geste === 2 ? .5 : 1.7); return v; };
-      ball.pos.copy(p0); F.put(st, x1 + (ret ? 0 : .3), z1 + (ret ? 2.2 : 3.4), Math.PI); setPose(st, runPose(0));
-      F.cam(t => ({ p: [ax - sd * (4.4 - t * .4), 1.15, az + 1.7], t: [ax * .32, 1.45, bz - 1.1], hf: 46, vf: 44, roll: sd * 4 }), .16);
-      await cx.T(.16 * DUR, (e, k) => setPose(ail, mix(POSE.wind, POSE.strike, inC(k))));
+      ail.loop = null; F.put(ail, ax - sd * .1, az + .75, 0); const cible = Math.atan2(-ax, bz - az); ail.yaw = cible + (F.s > 0 ? 0 : Math.PI);
+      const p0 = F.v(ax + sd * .75, BR, az + .2), vol = q => { const v = p0.clone().lerp(but, q); v.y += Math.sin(q * Math.PI) * (vol1 ? .5 : 1.7); return v; };
+      ball.pos.copy(p0); const dz0 = ret ? 2.2 : 3.4; F.put(st, x1 + (ret ? 0 : .3), z1 + dz0, Math.PI); setPose(st, runPose(0));
+      F.cam(t => ({ p: [ax - sd * (4.4 - t * .8), 1.15, az + 1.7], t: [ax * .32, 1.45, bz - 1.1], hf: 46, vf: 44, roll: sd * 4 }), .12);
+      await cx.T(.11 * DUR, (e, k) => setPose(ail, mix(POSE.wind, POSE.strike, inC(k))));
       cue('passe'); pow(p0.clone(), .16, .12); burst(p0.clone(), F.dir(sd * .5, .7, 0), 8, ['#fff', '#58b532'], 6); trail.on = true; trail.w = .6; ball.spin.set(-14, 6, 0);
       cx.T(.5 * DUR, (e, k) => setPose(ail, clip([[0, POSE.strike], [.35, POSE.follow], [1, POSE.settle]], k)));
-      const vole = .62, course = k => { // le tireur arrive pendant le centre
-        F.put(st, lerp(x1 + (ret ? 0 : .3), x1, k), lerp(z1 + (ret ? 2.2 : 3.4), z1 + (ret ? .15 : tete ? 1.5 : .9), k), Math.PI); setPose(st, runPose(-2.8 + k * 7, { sp: 14 }));
-      };
-      await cx.T(.34 * DUR, (e, k) => { ball.pos.copy(vol(k * vole)); course(k); }, lin);
+      const vole = .62, zA = ret ? .15 : plat ? 1.5 : .9;
+      await cx.T(.27 * DUR, (e, k) => { ball.pos.copy(vol(k * vole)); F.put(st, lerp(x1 + (ret ? 0 : .3), x1, k), lerp(z1 + dz0, z1 + zA, k), Math.PI); setPose(st, runPose(-2.8 + k * 7, { sp: 14 })); }, lin);
       // 2. le geste, vu de côté et d'en bas ; le temps se ralentit juste avant l'impact
-      const cy = ret ? 2.15 : tete ? 1.35 : 1.25;
-      F.cam(t => ({ p: [sd * (5.4 - t * .5), ret ? .85 : .6, bz + 1.9 - t * .5], t: [0, cy, bz + (ret ? -.35 : tete ? .15 : .3)], hf: ret ? 40 : 38, vf: 42, roll: sd * 7 }), 0);
-      if (geste === 2) {
-        await cx.T(.40 * DUR, (e, k) => { ball.pos.copy(vol(vole + (1 - vole) * k)); F.put(st, x1, lerp(z1 + .9, bz + .86, outC(k)), Math.PI); setPose(st, k < .55 ? mix(runPose(4.2), POSE.wind, smooth(k / .55)) : mix(POSE.wind, POSE.strike, inC((k - .55) / .45))); });
-      } else {
-        const lent = radial(() => _c.set(st.x, cy, st.z), .7, { a: .4, n: 50, inner: .5 });
-        await cx.T((ret ? .66 : .52) * DUR, (e, k) => {
-          const q = k < .45 ? k / .45 * .66 : .66 + (k - .45) / .55 * .34, a = smooth(clamp(q / .24, 0, 1)); // seconde moitié : ralenti
+      const cy = ret ? 2.15 : scor ? 1.55 : tete ? 1.35 : 1.25;
+      F.cam(t => ({ p: [sd * (5.4 - t * .9), ret ? .85 : .6, bz + 1.9 - t * .7], t: [0, cy, bz + (ret ? -.35 : tete ? .15 : .3)], hf: ret || scor ? 40 : 38, vf: 42, roll: sd * 7 }), 0);
+      if (vol1) await cx.T(.34 * DUR, (e, k) => { ball.pos.copy(vol(vole + (1 - vole) * k)); F.put(st, x1, lerp(z1 + .9, bz + .86, outC(k)), Math.PI); setPose(st, k < .55 ? mix(runPose(4.2), POSE.wind, smooth(k / .55)) : mix(POSE.wind, POSE.strike, inC((k - .55) / .45))); });
+      else {
+        const lent = radial(() => _c.set(st.x, cy, st.z), .6, { a: .4, n: 50, inner: .5 });
+        await cx.T((ret || scor ? .50 : .42) * DUR, (e, k) => {
+          const q = k < .5 ? k / .5 * .72 : .72 + (k - .5) / .5 * .28, a = smooth(clamp(q / .24, 0, 1)), j = clamp((q - .2) / .8, 0, 1); // seconde moitié : ralenti
           ball.pos.copy(vol(vole + (1 - vole) * q)); st.air = q > .2;
-          const j = clamp((q - .2) / .8, 0, 1), saut = Math.sin(j * Math.PI / 2);
-          F.put(st, x1, lerp(z1 + (ret ? .15 : 1.5), z1, tete ? outC(q) : smooth(q)), ret ? lerp(Math.PI, 0, a) : Math.PI);
-          st.y = lerp(0, y1, saut) + (tete ? Math.sin(j * Math.PI) * .22 : 0);
-          setPose(st, ret ? clip([[0, POSE.idle], [.2, POSE.crouch], [.58, POSE.retArme], [.8, mix(POSE.retArme, POSE.retFrappe, .45)], [1, POSE.retFrappe]], q) : clip([[0, POSE.idle], [.2, POSE.crouch], [.6, POSE.teteArme], [1, POSE.teteFrappe]], q));
+          F.put(st, x1, lerp(z1 + zA, z1, plat ? outC(q) : smooth(q)), ret ? lerp(Math.PI, 0, a) : Math.PI);
+          st.y = lerp(0, y1, Math.sin(j * Math.PI / 2)) + (plat ? Math.sin(j * Math.PI) * .22 : 0);
+          setPose(st, ret ? clip([[0, POSE.idle], [.2, POSE.crouch], [.58, POSE.retArme], [.8, mix(POSE.retArme, POSE.retFrappe, .45)], [1, POSE.retFrappe]], q) : tete ? clip([[0, POSE.idle], [.2, POSE.crouch], [.6, POSE.teteArme], [1, POSE.teteFrappe]], q) : clip([[0, POSE.idle], [.2, POSE.crouch], [.62, POSE.scorArme], [1, POSE.scorFrappe]], q));
         }, lin);
         lent.off = true;
       }
-      ball.pos.copy(but);
-      cue('frappe'); flash(.6, .12); pow(but.clone(), .28, .20); radial(() => but, .4, { ink: true, inner: .24, n: 95 }); bump(.4); burst(but.clone(), F.dir(0, .4, .4), 26, ['#ffffff', C.noir, '#ffdc55', '#fff'], 9);
+      impact(s, but);
       // 3. la chute, pendant que la balle file
-      if (geste === 2) cx.T(.45 * DUR, (e, k) => { setPose(st, clip([[0, POSE.strike], [.3, POSE.follow], [.55, POSE.follow], [1, POSE.settle]], k)); st.y = Math.sin(Math.min(1, k * 1.4) * Math.PI) * .16; });
-      else cx.T(.42 * DUR, (e, k) => { st.y = lerp(y1, ret ? -.98 : -1.02, k * k); setPose(st, ret ? mix(POSE.retFrappe, POSE.retChute, smooth(k)) : POSE.teteFrappe); if (tete) st.pose[1] = lerp(70, 86, k); });
-      await cx.wait((ret ? .13 : .07) * DUR); // l'impact respire
+      if (vol1) cx.T(.45 * DUR, (e, k) => suivre(st, k));
+      else { const de = ret ? POSE.retFrappe : tete ? POSE.teteFrappe : POSE.scorFrappe, a = ret ? POSE.retChute : tete ? POSE.teteFrappe : POSE.avion; cx.T(.40 * DUR, (e, k) => { st.y = lerp(y1, ret ? -.98 : -1.02, k * k); setPose(st, mix(de, a, smooth(k))); if (tete) st.pose[1] = lerp(70, 86, k); }); }
+    }
+
+    // il file au but balle au pied, pique la balle par-dessus le tacle, retombe et frappe
+    async function balleAuPied(cx, s) {
+      const F = s.F, st = s.st, bz = s.bz, sd = s.side, d = s.d[0], d2 = s.d[1], but = F.v(0, BR, bz), zD = bz + 5.6, zF = bz + 1.35, zT = lerp(zD, zF, .55);
+      st.loop = d.loop = null; s.a[1].vis = false; F.put(d2, -sd * 4.6, zD + 2.4, Math.PI); d2.loop = loopRun(0, F.s * -5.5); let saute = false; ball.spin.set(-16, 0, 0);
+      const avance = { z: zD }; F.cam(t => ({ p: [-sd * (1.9 + t * .9), .5, avance.z - 4.3], t: [sd * .15, 1.15, avance.z], hf: 42, vf: 44, roll: sd * 6 }), .12);
+      streak(.5, Math.PI / 2, { n: 16, a: .5 }); trail.on = true; trail.w = .5;
+      await cx.T(.56 * DUR, (e, k) => {
+        const h = clamp((k - .36) / .44, 0, 1), z = avance.z = lerp(zD, zF, k), x = sd * .45 * Math.sin(k * Math.PI), y = Math.sin(h * Math.PI);
+        F.put(st, x + .1, z, Math.PI + sd * .25 * Math.cos(k * Math.PI)); st.air = h > 0 && h < 1; st.y = y * .72; const course = runPose(k * 13, { sp: 18 }); setPose(st, h > 0 && h < 1 ? mix(course, POSE.saut, Math.min(1, y * 1.6)) : course);
+        ball.pos.copy(F.v(lerp(x, 0, k * k), BR + Math.sin(clamp((k - .30) / .56, 0, 1) * Math.PI) * 1.05, lerp(z - .62 - .25 * Math.abs(Math.sin(k * 9)), bz, k * k * k)));
+        const t = clamp((k - .18) / .62, 0, 1); F.put(d, lerp(sd * 4.2, -sd * 1.9, outC(t)), zT - .15, -sd * Math.PI / 2); setPose(d, t < .2 ? mix(runPose(4), POSE.tackle, t / .2) : POSE.tackle); // le tacle passe dessous
+        if (!saute && k > .34) { saute = true; cue('passe'); pow(ball.pos.clone(), .16, .10); bump(.12); burst(_c.set(d.x, .1, d.z).clone(), F.dir(sd, .5, 0), 10, ['#58b532', '#2c7416', '#fff'], 5); }
+      }, lin);
+      st.air = false; st.y = 0;
+      F.cam(t => ({ p: [sd * (4.9 - t * 1.0), .55, bz + 1.7 - t * .5], t: [0, 1.2, bz + .25], hf: 38, vf: 42, roll: sd * 8 }), 0);
+      ball.pos.copy(but); await cx.T(.27 * DUR, (e, k) => { F.put(st, .2, lerp(zF, bz + .86, outC(k)), Math.PI); setPose(st, k < .5 ? mix(runPose(4.2), POSE.wind, smooth(k / .5)) : mix(POSE.wind, POSE.strike, inC((k - .5) / .5))); });
+      impact(s, but); cx.T(.45 * DUR, (e, k) => suivre(st, k));
+    }
+
+    // passe au coéquipier, remise en l'air, demi-tour sur un pied et reprise à l'horizontale
+    async function uneDeux(cx, s) {
+      const F = s.F, st = s.st, bz = s.bz, sd = s.side, m = s.a[1], mx = -sd * 3.1, mz = bz - 1.9, y1 = .46, TOUR = Math.PI * 1.75;
+      const but = poseA(s, .1, bz + .55, Math.PI, y1, POSE.pivFrappe, 'anR', F.dir(0, .05, -.30));
+      m.loop = null; F.put(m, mx, mz, Math.atan2(-mx, bz + 1.6 - mz)); setPose(m, POSE.ready); F.put(s.d[0], sd * 4.6, bz - 3.0, Math.PI + sd * .6); F.put(s.d[1], -sd * 5.6, bz - 5.2, Math.PI - sd * .5);
+      const p0 = F.v(.1, BR, bz + 1.5), pm = F.v(mx + sd * .45, BR, mz + .5); ball.pos.copy(p0); F.put(st, .3, bz + 2.3, Math.PI - sd * .7);
+      F.cam(t => ({ p: [sd * (3.6 + t * .5), .75, bz + 5.0 - t * .8], t: [-sd * .9, 1.15, bz - .4], hf: 46, vf: 44, roll: -sd * 5 }), .12);
+      await cx.T(.13 * DUR, (e, k) => setPose(st, mix(POSE.wind, POSE.strike, inC(k))));
+      cue('passe'); trail.on = true; trail.w = .6; ball.spin.set(-18, 0, 0); pow(p0.clone(), .14, .10);
+      await cx.T(.17 * DUR, (e, k) => { ball.pos.lerpVectors(p0, pm, k); F.put(st, lerp(.3, .1, k), lerp(bz + 2.3, bz + 1.25, k), Math.PI - sd * .7 * (1 - k)); setPose(st, mix(POSE.follow, runPose(3), k)); setPose(m, mix(POSE.ready, POSE.wind, k)); }, lin);
+      cue('passe'); pow(pm.clone(), .14, .11); cx.T(.45 * DUR, (e, k) => setPose(m, clip([[0, POSE.strike], [.4, POSE.follow], [1, POSE.settle]], k)));
+      const remise = q => { const v = pm.clone().lerp(but, q); v.y += Math.sin(q * Math.PI) * 1.15; return v; };
+      await cx.T(.15 * DUR, (e, k) => { ball.pos.copy(remise(k * .42)); setPose(st, mix(runPose(3), POSE.crouch, k)); }, lin);
+      F.cam(t => ({ p: [sd * (4.6 - t * .8), .6, bz + 2.6 - t * .8], t: [0, 1.4, bz + .2], hf: 40, vf: 42, roll: sd * 9 }), 0);
+      const lent = radial(() => _c.set(st.x, 1.4, st.z), .5, { a: .4, n: 50, inner: .5 });
+      await cx.T(.46 * DUR, (e, k) => {
+        const q = k < .55 ? k / .55 * .74 : .74 + (k - .55) / .45 * .26; ball.pos.copy(remise(.42 + .58 * q)); st.air = q > .12;
+        F.put(st, .1, lerp(bz + 1.25, bz + .55, smooth(q)), Math.PI + TOUR * (1 - outQ(q)) * 1); st.y = y1 * Math.sin(Math.min(1, q * 1.05) * Math.PI / 2) + Math.sin(q * Math.PI) * .16;
+        setPose(st, clip([[0, POSE.crouch], [.5, POSE.pivArme], [.8, POSE.pivArme], [1, POSE.pivFrappe]], q));
+      }, lin);
+      lent.off = true; impact(s, but);
+      cx.T(.42 * DUR, (e, k) => { F.put(st, .1, bz + .55, Math.PI + 1.3 * outC(k)); st.y = lerp(y1, 0, k * k); setPose(st, mix(POSE.pivFrappe, POSE.settle, smooth(k))); if (k >= 1) st.air = false; });
     }
     const shotSide = () => (Math.random() < .5 ? -1 : 1);
 
@@ -948,7 +1000,7 @@
       // la balle part puis se suspend au ralenti
       const F = s.F, bz = s.bz, sd = s.side; trail.on = true; trail.w = 1.2; ball.spin.set(-9, 5, 0).multiplyScalar(1);
       const i0 = [F.lx(s.impact), s.impact.y, F.lz(s.impact)], bas = i0[1] < .6, path = q => F.v(lerp(i0[0], sd * .9, q), bas ? BR + 1.75 * Math.sin(q * 1.35) : lerp(i0[1], 1.95, q) + .25 * Math.sin(q * Math.PI), lerp(i0[2], 2.2, q)); s.path = path;
-      await cx.T(.15 * DUR, (e, k) => { ball.pos.copy(path(.36 * e)); }, outC);
+      await cx.T(.12 * DUR, (e, k) => { ball.pos.copy(path(.36 * e)); }, outC);
       cue('suspense');
       s.q = .36; ball.spin.set(-5, 2, 0);
       F.cam(t => { const z = F.lz(ball.pos), x = F.lx(ball.pos); return { p: [x - sd * (1.5 - t * .05), ball.pos.y - .55, z + 2.7 - Math.min(t, 4) * .10], t: [x + sd * .55, ball.pos.y + .20, z - 5], hf: 44, vf: 42, roll: -sd * 6 }; }, .16);
@@ -956,7 +1008,7 @@
       hold = dt => { s.q += dt * .018 + (.56 - s.q) * dt * .55; ball.pos.copy(path(Math.min(.66, s.q))); };
       s.gk.loop = (c, dt) => { c.lt += dt; c.x += F.s * sd * dt * .10; easePose(c, mix(POSE.ready, POSE.crouch, .35), 1 - Math.exp(-dt * 6)); };
       players.forEach(c => { if (c !== s.st && c !== s.gk && c.vis) c.loop = (c, dt) => { c.ph += dt * 1.6; setPose(c, runPose(c.ph)); }; });
-      await cx.wait(.42 * DUR);
+      await cx.wait(.26 * DUR);
     }
     function endSuspense(s) { if (s.fx) s.fx.off = true; hold = null; }
 
@@ -969,40 +1021,53 @@
     }
     const arcTo = (s, a, b, h) => q => { const r = a.clone().lerp(b, q); r.y += Math.sin(q * Math.PI) * h; return r; };
 
-    let lastV = -1, buts = 0; // le premier but de la partie a toujours droit au saut
+    /* Le but. Six façons d'entrer : 0 lucarne, 1 au ras du sol, 2 gardien soufflé, 3 poteau rentrant, 4 sous la barre, 5 balle piquée
+       par-dessus le gardien. Puis six célébrations. Le ralenti ne dure que le temps de voir la balle passer la ligne. */
+    let buts = 0; // le premier but de la partie a toujours droit au saut
     async function doGoal(cx, ev) {
-      const p = ev.player, s = await ensureShot(cx, p, ev.how), F = s.F, gk = s.gk, sd = s.side; let v = Math.floor(Math.random() * 3); if (v === lastV) v = (v + 1) % 3; const saut = ev.how !== 'shootout' && (buts++ === 0 || Math.random() < .5); if (api3._variant != null) v = api3._variant % 3; lastV = v;
-      const end = [[sd * (GW / 2 - .55), GH - .5, -1.25], [sd * (GW / 2 - .45), .34, -1.9], [sd * .35, 1.75, -1.85]][v], a = ball.pos.clone(), b = F.v(end[0], end[1], end[2]), wall = s.kind === 'freekick' ? 1.6 : [.55, .05, .12][v], path = arcTo(s, a, b, wall);
-      ball.spin.set(-30, 12 * sd, 0); gk.loop = null; const gx0 = F.lx({ x: gk.x });
-      const gd = v === 2 ? 0 : sd; // plongeon trop court, ou gardien soufflé
+      const p = ev.player, s = await ensureShot(cx, p, ev.how), F = s.F, gk = s.gk, sd = s.side, v = api3._fin != null ? api3._fin : api3._variant != null ? api3._variant % 6 : tireFin(), a = ball.pos.clone(), pose = s.kind !== 'shot';
+      const X = GW / 2, fin = [[sd * (X - .55), GH - .5, -1.25], [sd * (X - .45), .34, -1.9], [sd * .35, 1.75, -1.85], [-sd * .9, 1.0, -1.9], [sd * 1.0, 1.55, -1.75], [-sd * .5, .95, -1.6]][v], b = F.v(fin[0], fin[1], fin[2]);
+      const touche = v === 3 ? F.v(sd * (X - .30), 1.25, .22) : v === 4 ? F.v(sd * 1.5, GH - .36, .10) : null; // où la balle tape le poteau ou la barre
+      const mur = s.kind === 'freekick' ? 1.6 : [.55, .05, .12, .35, .30, 0][v], path = v === 5 ? q => { const r = a.clone().lerp(b, q); r.y += Math.sin(q * Math.PI) * 2.7; return r; } : arcTo(s, a, touche || b, mur);
+      ball.spin.set(v === 5 ? 9 : -30, v === 5 ? 0 : 12 * sd, 0); trail.on = false; trail.pts.length = 0; radial(() => ball.pos, .22, { ink: true, inner: .30, n: 60, a: .7 }); gk.loop = null; const gx0 = F.lx({ x: gk.x }), gz0 = F.lz({ z: gk.z });
       const keeper = k => {
         if (v === 2) { gk.air = k > .55; setPose(gk, clip([[0, POSE.ready], [.45, POSE.arc], [1, POSE.blown]], k)); gk.pose[1] = -clamp((k - .5) * 2, 0, 1) * 42; F.put(gk, lerp(gx0, .2, k), .5 - outC(clamp((k - .5) * 2, 0, 1)) * 1.7, 0); gk.y = Math.sin(clamp((k - .5) * 2, 0, 1) * Math.PI) * .7; return; }
-        const e = outC(k); gk.air = k > .12; setPose(gk, clip([[0, POSE.ready], [.18, POSE.crouch], [.5, POSE.dive], [1, POSE.dive]], k)); gk.pose[3] = -gd * smooth(clamp(k * 2, 0, 1)) * (v ? 86 : 64); F.put(gk, gx0 + gd * 1.75 * e, .45, 0); gk.y = v ? -.95 * smooth(k) : Math.sin(k * Math.PI * .75) * .75 - .1;
+        if (v === 5) { const j = clamp((k - .28) / .5, 0, 1); gk.air = k > .30; setPose(gk, clip([[0, POSE.ready], [.28, POSE.crouch], [.6, POSE.arc], [1, POSE.arc]], k)); gk.pose[1] = -20 * smooth(j) - 46 * inC(clamp((k - .55) / .45, 0, 1)); F.put(gk, lerp(gx0, 0, outC(k)), lerp(gz0, 2.5, outC(Math.min(1, k * 2.4))) - j * .7, 0); gk.y = Math.sin(j * Math.PI * .8) * .75 - 1.0 * inC(clamp((k - .6) / .4, 0, 1)); return; } // sorti trop tôt, il la regarde passer
+        const e = outC(k), sol = v === 1, r = clip([[0, POSE.ready], [.18, POSE.crouch], [.5, POSE.dive], [1, POSE.dive]], k); gk.air = k > .12; setPose(gk, r); gk.pose[3] = -sd * smooth(clamp(k * 2, 0, 1)) * (sol ? 86 : 64); F.put(gk, gx0 + sd * 1.75 * e, .45, 0); gk.y = sol ? -.95 * smooth(k) : Math.sin(k * Math.PI * .75) * .75 - .1;
       };
-      const lent = !!s.impact, fast = (lent ? .95 : .80) * DUR, cut = lent ? .20 : .30; // la balle entre toujours au ralenti, vue de derrière le filet
-      if (s.path) F.cam(t => ({ p: [F.lx(ball.pos) * .55 - sd * .5, ball.pos.y * .6 + .5, F.lz(ball.pos) + 3.2], t: [end[0] * .6, 1.5, -2], hf: 52, vf: 46, roll: sd * 5 }), .08);
-      cx.T(fast * 1.3, (e, k) => keeper(k));
-      cx.wait(fast * cut).then(() => { // derrière le filet
-        F.cam(t => ({ p: [end[0] * .40 - sd * .5, v === 1 ? .5 : .8, -5.5 - Math.min(t, .8) * .35], t: [end[0] * .9, v === 1 ? 1.35 : 1.95, 1.2], hf: v === 2 ? 40 : 46, vf: 40, roll: -sd * 7 }), 0);
+      const vite = (v === 5 ? .92 : pose ? .56 : touche ? .52 : .62) * DUR, cut = v === 5 ? .16 : pose ? .30 : .24, moitie = v === 5 ? .22 : .52;
+      if (s.path) F.cam(t => ({ p: [F.lx(ball.pos) * .55 - sd * .5, ball.pos.y * .6 + .5, F.lz(ball.pos) + 3.2], t: [fin[0] * .6, 1.5, -2], hf: 52, vf: 46, roll: sd * 5 }), .08);
+      cx.T(vite * (touche ? 1.9 : v === 5 ? 1.15 : 1.35), (e, k) => keeper(k));
+      const vise = touche ? [F.lx(touche), touche.y, 0] : fin, h = { x: vise[0] };
+      cx.wait(vite * cut).then(() => {
+        trail.on = true; trail.w = 1.1; comete(cx, vite * (1 - cut));
+        if (v === 5) { s.d.concat(s.a).forEach(c => { c.vis = false; }); // personne devant l'objectif
+           F.cam(t => ({ p: [sd * (6.6 - t * .8), .75, 5.6 - t * .6], t: [0, 1.95, 1.0 - Math.min(1, t) * .5], hf: 46, vf: 44, roll: sd * 6 }), 0); } // de côté : on voit la balle passer au-dessus du gardien
+        else F.cam(t => { h.x += (F.lx(ball.pos) - h.x) * .05; return { p: [vise[0] * .40 - sd * .5, v === 1 ? .5 : .8, -5.5 - Math.min(t, .8) * .35], t: [h.x * .9, v === 1 ? 1.35 : 1.95, 1.2], hf: v === 2 ? 40 : 46, vf: 40, roll: -sd * 7 }; }, 0); // derrière le filet
       });
-      await cx.T(fast, (e, k) => { ball.pos.copy(path(k < cut ? k / cut * .5 : .5 + (k - cut) / (1 - cut) * .5)); }, lin);
-      hitNet(p, end[0], end[1], v === 2 ? 1.25 : 1); cue('but'); flash(.8, .16); bump(.5); pow(ball.pos.clone(), .22, .16); radial(() => b, .6, { inner: .30, n: 90 }); exciteTo = 1; excite = 1; heureux = p;
+      await cx.T(vite, (e, k) => { ball.pos.copy(path(k < cut ? k / cut * moitie : moitie + (k - cut) / (1 - cut) * (1 - moitie))); }, lin);
+      if (touche) { // tout le stade retient son souffle, puis elle rentre
+        cue('poteau'); bump(.6); flash(.5, .10); pow(touche.clone(), .24, .15, '#ffe9a8'); radial(() => touche, .30, { ink: true, inner: .22, n: 80 }); burst(touche.clone(), F.dir(-sd * .4, .3, -.4), 14, ['#fff', '#ffdc55', C.noir], 7); await cx.wait(.10 * DUR);
+        if (v === 4) { const sol = F.v(sd * 1.35, BR, -.55); await cx.T(.13 * DUR, (e, k) => { ball.pos.lerpVectors(touche, sol, k); }, lin); bump(.25); burst(sol.clone(), F.dir(0, 1, 0), 10, ['#fff', '#58b532'], 5); await cx.T(.14 * DUR, (e, k) => { ball.pos.lerpVectors(sol, b, k); ball.pos.y += Math.sin(k * Math.PI) * .25; }, lin); }
+        else await cx.T(.20 * DUR, (e, k) => { ball.pos.lerpVectors(touche, b, k); ball.pos.y += Math.sin(k * Math.PI) * .2; }, lin);
+      }
+      hitNet(p, fin[0], fin[1], v === 2 ? 1.35 : v === 5 ? .6 : 1); cue('but'); flash(.8, .16); bump(.5); pow(ball.pos.clone(), .22, .16); radial(() => b, .5, { inner: .30, n: 90 }); exciteTo = 1; excite = 1; heureux = p;
       confetti(F.v(-6, 1, -5), 45, 2, 15); confetti(F.v(6, 1, -5), 45, 2, 15);
-      const b2 = F.v(end[0], v === 1 ? .34 : end[1] * .86, end[2] - 1.0);
-      cx.T(.26 * DUR, e => { ball.pos.lerpVectors(b, b2, e); }, outC).then(() => { ball.spin.set(-6, 0, 0); const y0 = ball.pos.y; const z2 = F.v(end[0] * .97, BR, -1.6); const f0 = ball.pos.clone(); cx.T(.72 * DUR, (e, k) => { ball.pos.lerpVectors(f0, z2, e); const c = k / .62; ball.pos.y = c < 1 ? lerp(y0, BR, c * c) : BR + Math.sin((c - 1) / .613 * Math.PI) * .16 * Math.min(1, y0); }, lin); });
-      await cx.wait(1.0 * DUR); trail.on = false;
+      const b2 = F.v(fin[0], v === 1 ? .34 : fin[1] * .86, Math.max(-2.3, fin[2] - 1.0));
+      cx.T(.18 * DUR, e => { ball.pos.lerpVectors(b, b2, e); }, outC).then(() => { ball.spin.set(-6, 0, 0); const y0 = ball.pos.y, z2 = F.v(fin[0] * .97, BR, -1.6), f0 = ball.pos.clone(); cx.T(.5 * DUR, (e, k) => { ball.pos.lerpVectors(f0, z2, e); const c = k / .62; ball.pos.y = c < 1 ? lerp(y0, BR, c * c) : BR + Math.sin((c - 1) / .613 * Math.PI) * .16 * Math.min(1, y0); }, lin); });
+      await cx.wait(.50 * DUR); trail.on = false;
       // célébration
-      const c = saut && api3._variant == null || api3._variant === 3 ? 3 : v; celeb = { p: p, v: c }; await celebrate(cx, s, c);
+      const c = api3._fete != null ? api3._fete : ev.how !== 'shootout' && buts++ === 0 ? 3 : tireFete(); celeb = { p: p, v: c }; await celebrate(cx, s, c);
     }
     async function celebrate(cx, s, v) {
-      const F = s.F, st = s.st, mates = s.a.filter(c => c !== st), sd = s.side, ang = sd * .55; st.loop = null; st.y = 0; st.air = false; s.d.forEach(c => { c.vis = true; c.loop = loopOf(() => POSE.sadHands); });
+      const F = s.F, st = s.st, mates = s.a.filter(c => c !== st), sd = s.side, ang = sd * .55; st.loop = null; st.vis = true; st.y = 0; st.air = false; s.d.forEach(c => { c.vis = true; c.loop = loopOf(() => POSE.sadHands); });
       st.joy(true); mates.forEach(m => m.joy(true)); let x = sd * 1.2, z = 11; const vx = Math.sin(ang), vz = Math.cos(ang), yaw = ang;
       F.put(st, x, z, yaw); mates.forEach((m, i) => { actor(m, loopRun(F.s * vx * 5.4, F.s * vz * 5.4, { aR: [150, 30, 20], aL: [150, 30, 20], sp: 6 })); F.put(m, x + (i ? 2.1 : -2.1) * vz - vx * (3.2 + i), z - (i ? 2.1 : -2.1) * vx - vz * (3.2 + i), yaw); });
       s.d.forEach((c, i) => F.put(c, [-6, 5.4, -2.6][i], [6.4, 5.2, 3][i], [.4, -.3, 0][i])); F.put(s.gk, 0, .7, 0); s.gk.y = 0; s.gk.air = false; s.gk.loop = loopOf(() => POSE.sad); setPose(s.gk, POSE.sad);
       const q = F.v(x, 0, z); focus.copy(q);
       confetti(F.v(x, 5, z + 1), 80, 4.5, 6); exciteTo = 1;
-      const a0 = -sd * .62, a1 = v === 3 ? 0 : sd * .38, dur = (v === 3 ? 1.95 : 1.45) * DUR, low = v === 1 ? .55 : v === 3 ? .42 : .62, rad = v === 1 ? 3.5 : v === 3 ? 5 : 3.9;
-      F.cam(t => { const k = outC(Math.min(1, t / 1.9)), a = yaw + lerp(a0, a1, k), X = F.lx({ x: st.x }), Z = F.lz({ z: st.z }), y = v === 1 ? 1.05 : v === 3 ? 1.3 + st.y * .5 : 1.62 + st.y * .7; return { p: [X + Math.sin(a) * (rad - k * .5), low + k * .25, Z + Math.cos(a) * (rad - k * .5)], t: [X - vx * .3, y, Z - vz * .3], hf: 40, vf: 42, roll: sd * 5 * (1 - k) }; }, 0);
+      const a0 = -sd * .62, a1 = v === 3 ? 0 : sd * .38, dur = (v === 3 ? 1.5 : v === 4 ? 1.35 : 1.2) * DUR, low = v === 1 || v === 5 ? .55 : v === 3 ? .42 : .62, rad = v === 1 ? 3.5 : v === 3 || v === 4 ? 5 : 3.9;
+      F.cam(t => { const k = outC(Math.min(1, t / 1.5)), a = yaw + lerp(a0, a1, k), X = F.lx({ x: st.x }), Z = F.lz({ z: st.z }), y = v === 1 ? 1.05 : v === 5 ? .8 : v === 3 || v === 4 ? 1.3 + st.y * .5 : 1.62 + st.y * .7; return { p: [X + Math.sin(a) * (rad - k * .5), low + k * .25, Z + Math.cos(a) * (rad - k * .5)], t: [X - vx * .3, y, Z - vz * .3], hf: 40, vf: 42, roll: sd * 5 * (1 - k) }; }, 0);
       radial(() => _c.set(st.x, 1.7 + st.y, st.z), .8, { inner: .42, a: .7, n: 60 });
       s.mates = mates;
       if (v === 0) await cx.T(dur, (e, k) => { st.ph += .23; const w = 86 + Math.sin(k * 9) * 5; F.put(st, x + vx * 5.4 * dur * k, z + vz * 5.4 * dur * k, yaw + Math.sin(k * 5) * .10); setPose(st, runPose(k * dur * 14, { sp: 6, aR: [14, w, 6], aL: [14, w, 6] })); st.pose[6] = Math.sin(k * 5) * 14; });
@@ -1021,8 +1086,23 @@
         });
         st.y = 0; st.air = false;
       }
+      else if (v === 4) { // salto arrière, réception bras ouverts
+        let pose = false; await cx.T(dur, (e, k) => {
+          const g = Math.min(1, k / .34), j = clamp((k - .34) / .40, 0, 1), d = 2.4 * g - .9 * j; F.put(st, x + vx * d, z + vz * d, yaw);
+          if (k < .34) setPose(st, mix(runPose(k * 22), POSE.crouch, smooth(clamp((g - .6) / .4, 0, 1))));
+          else if (j < 1) { st.air = true; st.y = Math.sin(j * Math.PI) * 1.55; setPose(st, j < .2 ? mix(POSE.crouch, POSE.groupe, j / .2) : j < .72 ? POSE.groupe : mix(POSE.groupe, POSE.siuBas, (j - .72) / .28)); st.pose[1] -= 360 * smooth(j); }
+          else { st.air = false; st.y = 0; setPose(st, mix(POSE.siuBas, POSE.vee, outC(clamp((k - .74) / .14, 0, 1)))); if (!pose) { pose = true; bump(.34); flash(.35, .10); radial(() => _c.set(st.x, 1.5, st.z), .7, { inner: .44, a: .8, n: 70 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 20, ['#58b532', '#2c7416', '#fff'], 5); } }
+        }); st.y = 0; st.air = false;
+      }
+      else if (v === 5) { // plongeon et glissade sur le ventre, bras en avion
+        await cx.T(dur, (e, k) => {
+          const g = k < .2 ? k * 1.1 : .22 + .78 * outC((k - .2) / .8), j = clamp((k - .2) / .2, 0, 1); F.put(st, x + vx * 5.6 * g, z + vz * 5.6 * g, yaw);
+          if (k < .2) setPose(st, runPose(k * 22)); else { st.air = true; st.y = lerp(0, -1.20, smooth(j)) + Math.sin(j * Math.PI) * .35; setPose(st, mix(POSE.teteArme, POSE.avion, smooth(j))); st.pose[3] = Math.sin(k * 13) * 9 * (1 - k); }
+          if (k > .38 && k < .85 && Math.random() < .7) burst(_c.set(st.x, .1, st.z).clone(), F.dir(-vx, .7, -vz), 2, ['#58b532', '#bfe6ff', '#fff'], 5);
+        });
+      }
       else await cx.T(dur, (e, k) => { const g = Math.min(1, k / .28); F.put(st, x + vx * 1.8 * g, z + vz * 1.8 * g, yaw); if (k < .28) setPose(st, mix(runPose(k * 22), POSE.crouch, smooth(clamp((g - .5) * 2, 0, 1)))); else { const j = (k - .28) / .72; setPose(st, mix(POSE.crouch, POSE.fist, outC(Math.min(1, j * 3.2)))); st.air = true; st.y = Math.sin(Math.pow(j, .62) * Math.PI) * 1.25; if (j > .97) { st.air = false; st.y = 0; } } });
-      if (v === 0) st.loop = loopRun(F.s * vx * 4, F.s * vz * 4, { sp: 6, aR: [14, 88, 6], aL: [14, 88, 6] }); else st.loop = loopOf(v === 1 ? () => POSE.knees : v === 3 ? () => POSE.siu : cheerPose);
+      if (v === 0) st.loop = loopRun(F.s * vx * 4, F.s * vz * 4, { sp: 6, aR: [14, 88, 6], aL: [14, 88, 6] }); else st.loop = loopOf(v === 1 ? () => POSE.knees : v === 3 ? () => POSE.siu : v === 5 ? () => POSE.avion : cheerPose);
     }
 
     async function doSaved(cx, ev) {
@@ -1333,7 +1413,7 @@
         const c = document.createElement('canvas'), k = Math.min(1, 1100 / Math.max(canvas.width, canvas.height)); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .84);
       },
       destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { if (rendu) rendu.liberer(); renderer.dispose(); } catch (e) { } },
-      _variant: null, _geste: null,
+      _variant: null, _geste: null, _fin: null, _fete: null, // essais : impose l'arrêt, le geste, la façon d'entrer, la célébration
       _dbg: { manual(on) { manual = on; if (!on) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, step(dt) { step(dt); draw(dt); }, stepOnly: step, raw: () => image(0), rendu: rendu, sun: sun, canvas: canvas, over: over, info: () => ({ ...(rendu ? rendu.infos() : { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, quality: quality, dpr: dpr }), cam: cam, scene: scene, cell: c => { const r = proj(cellPos(c)); const b = el.getBoundingClientRect(); return [r[0] + b.left, r[1] + b.top]; }, dice: () => dice.filter(d => d.g.visible).map(d => { let best = 0, bv = -2; Object.keys(FACE).forEach(v => { const y = FACE[v].clone().applyQuaternion(d.g.quaternion).y; if (y > bv) { bv = y; best = +v; } }); return best; }), view: () => view, busy: () => !!cxCur, lose: () => renderer.forceContextLoss(), restore: () => renderer.forceContextRestore() }
     };
     resize(); setPoss(0); goBoard(0); ballToCell(); step(0);

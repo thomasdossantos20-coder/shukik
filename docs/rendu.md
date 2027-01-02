@@ -25,3 +25,10 @@ Vue du dessus : cases, balle, joueurs, SHUKIK-ZONE et zones jaunes se lisent au 
 - Aucun chargement extérieur nouveau ; au plus 400 ko d'images ajoutées en tout.
 - Si une fonction manque (WebGL 1, demi-flottants), le jeu retombe sans erreur sur le dessin direct.
 - `prefers-reduced-motion` respecté. Aucun éclair d'image entière ajouté. Ni NaN ni infini dans le halo.
+
+## Les buts
+Environ 5,6 s entre le toucher de la carte Tir et la reprise du jeu : ni plus long, ni sous 5 s. Tout va vite, un seul court ralenti avant l'impact, un autre quand la balle passe la ligne. Le buteur est toujours le joueur à l'avatar.
+- 6 gestes : retournée, tête plongeante, volée, coup du scorpion, tacle sauté balle au pied, une-deux et reprise en pivot.
+- 6 façons d'entrer : lucarne, ras du sol, gardien soufflé, poteau rentrant, sous la barre, balle piquée.
+- 6 célébrations : avion, glissade à genoux, poing levé, saut tournant, salto arrière, glissade sur le ventre.
+Tirés au hasard, jamais l'un des deux derniers. Ce hasard est propre à chaque écran : il ne touche pas aux règles. Contrôle : `film.mjs` (image par image) et `but-ecran.mjs` (durée réelle).

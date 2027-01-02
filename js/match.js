@@ -555,7 +555,7 @@
         FX.elan(1); vitesse(m); sonEv('frappe'); dire(m, nom + ' tire !', '');
         m.dernier = nom + ' tire au but !';
         exciter(.8);
-        sonEv('suspense');
+        sonEv('suspense'); regard(m, p);
         { const sc = jouerScene(ev); quand('frappe', sc, 0).then(() => FX.vibrer(40)); await sc; } if (!S.Scene) await FX.wait(700);
         break;
 
@@ -573,7 +573,7 @@
           annoncer(m, 'But de ' + nom + ' ! ' + ev.score[0] + ' à ' + ev.score[1]);
           m.score = ev.score.slice(); q.sc[p].textContent = m.score[p]; FX.claquer(q.sc[p], 3); humeur(m, p, 'joie'); humeur(m, 1 - p, 'triste');
           FX.vibrer([60, 40, 120]); // la célébration en 3D respire, puis la case « But ! » s'abat
-          await feterBut(m, p, ev.score, { attente: S.Scene && S.Scene.kind === '3d' ? 2550 : 260, tenir: 1550 });
+          await feterBut(m, p, ev.score, { attente: S.Scene && S.Scene.kind === '3d' ? 1600 : 260, tenir: 1150 });
         };
         await Promise.all([sc, fete()]);
         humeur(m, 0); humeur(m, 1);
@@ -663,6 +663,12 @@
     }
   }
 
+  // le regard du tireur, en bandeau de manga, pendant que l'action se monte
+  function regard(m, p) {
+    const a = S.Avatar && m.opt.players[p].avatar; if (!a || !S.Scene || S.Scene.kind !== '3d') return;
+    const yeux = S.Avatar.svg(a, { team: p, mood: 'normal' }).replace(/viewBox="[^"]*"/, 'viewBox="92 132 216 82" preserveAspectRatio="xMidYMid slice"');
+    FX.regard({ equipe: p, yeux: yeux, y: m.haut + libre(m) * (m.dim.large ? .60 : .74), h: Math.min(libre(m) * (m.dim.large ? .38 : .21), 130) });
+  }
   function feterBut(m, p, score, o) {
     const a = S.Avatar && m.opt.players[p].avatar;
     return FX.but(Object.assign({ nom: m.noms[p], equipe: p, score: score, avatar: a ? S.Avatar.img(a, { team: p, mood: 'joie' }) : '', lettre: i => { son(i === 4 ? 'impact_fin' : 'impact'); if (i === 4) FX.vibrer(50); } }, o));

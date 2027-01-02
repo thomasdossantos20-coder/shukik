@@ -121,6 +121,7 @@
     }
     const OL = outlineMat(), OLball = outlineMat(C.noir, 1.1);
     const toon = o => new T.MeshToonMaterial(Object.assign({ gradientMap: ramp }, o));
+    const mat = S.Matieres.creer(T, { renderer: renderer, cv: cv, seeded: seeded, ramp: ramp }); // cuir, métal, tissu, résine : js/matieres.js
     function outlined(geo, mat, ol) {
       const g = new T.Group(), a = new T.Mesh(geo, mat), b = new T.Mesh(geo, ol || OL);
       a.castShadow = true; g.add(a); g.add(b); g.body = a; return g;
@@ -486,16 +487,18 @@
     /* ---- buts ---- */
     // balle posée dans la surface défendue par p : on dégage la vue (gardien décalé, but transparent)
     function ballInZone(p) { return bcell.lane === 0 && bcell.row === (p === 0 ? 1 : S.geo.rows()); }
+    const mLaque = mat.laque();
     const goals = [0, 1].map(function (p) {
-      const g = new T.Group(); g.position.z = (p ? 1 : -1) * L / 2; g.rotation.y = p ? Math.PI : 0; scene.add(g);
+      const g = new T.Group(); g.position.z = (p ? 1 : -1) * L / 2; g.rotation.y = p ? Math.PI : 0; g.name = 'but' + p; scene.add(g);
       const q = new Geo(), w = GW / 2, r = .105, white = { color: '#ffffff' };
-      q.tube([[-w, 0, 0, r], [-w, GH, 0, r]], 10, white); q.tube([[w, 0, 0, r], [w, GH, 0, r]], 10, white);
-      q.tube([[-w - r, GH, 0, r], [w + r, GH, 0, r]], 10, white);
+      [-w, w].forEach(x => { q.tube([[x, 0, 0, r], [x, GH, 0, r]], 18, white); q.ball(x, GH, 0, r, r, r, white, 18); q.tube([[x, .012, 0, r + .035], [x, .05, 0, r + .03], [x, .055, 0, r]], 14, { color: '#aeb7c8' }); }); // coudes ronds, platine au sol
+      q.tube([[-w, GH, 0, r], [w, GH, 0, r]], 18, white);
+      for (let i = 0; i <= 14; i++) q.box(lerp(-w, w, i / 14), GH - .02, -r - .012, .035, .07, .05, '#aeb7c8'); // crochets du filet
       [-w, w].forEach(x => { q.tube([[x, GH, 0, .05], [x, GH - .1, -1.2, .05], [x, .05, -GD, .05]], 6, { color: '#c9d2e2' }); q.tube([[x, .05, 0, .05], [x, .05, -GD, .05]], 6, { color: '#c9d2e2' }); });
       q.tube([[-w, .05, -GD, .05], [w, .05, -GD, .05]], 6, { color: '#c9d2e2' });
-      g.add(outlined(q.build(), toon({ vertexColors: true })));
+      g.add(outlined(q.build(), mLaque));
       // filet déformable
-      const pos = [], uv = [], idx = [], U = 1 / .33, patch = (nx, ny, f) => {
+      const pos = [], uv = [], idx = [], U = 1 / .24, patch = (nx, ny, f) => {
         const b = pos.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const e = f(i / nx, j / ny); pos.push(e[0], e[1], e[2]); uv.push(e[3] * U, e[4] * U); }
         for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = b + j * (nx + 1) + i; idx.push(k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1); }
       };
@@ -504,13 +507,9 @@
       patch(26, 16, (a, b) => { const e = along(b); return [lerp(-w, w, a), e[1], e[0], a * GW, e[2]]; });
       [-w, w].forEach(x => patch(5, 8, (a, b) => { const y = b * GH, zb = y > GH - .1 ? 0 : lerp(-GD, -1.2, clamp((y - .05) / (GH - .15), 0, 1)); return [x, y, a * zb, a * GD, y]; }));
       const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); ng.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ng.setIndex(idx);
-      const nm = new T.MeshBasicMaterial({ map: netTex(), transparent: true, side: T.DoubleSide, depthWrite: false }), net = new T.Mesh(ng, nm); net.renderOrder = 6; net.frustumCulled = false; g.add(net);
+      const nm = mat.filet(), net = new T.Mesh(ng, nm); net.renderOrder = 6; net.frustumCulled = false; g.add(net);
       return { g: g, geo: ng, rest: new Float32Array(pos), mat: nm, amp: 0, v: 0, hit: v3(), live: false };
     });
-    function netTex() {
-      if (netTex.t) return netTex.t;
-      return netTex.t = cv(64, 64, function (g) { g.strokeStyle = 'rgba(20,24,34,.55)'; g.lineWidth = 10; g.strokeRect(0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(0, 0, 64, 64); g.fillStyle = '#fff'; [[0, 0], [64, 0], [0, 64], [64, 64]].forEach(p => { g.beginPath(); g.arc(p[0], p[1], 7, 0, TAU); g.fill(); }); }, { repeat: true });
-    }
     function hitNet(p, x, y, power) { const n = goals[p]; n.hit.set(x, y, -GD * .8); n.amp = power; n.v = 0; n.live = true; n.t = 0; }
     function updateNet(n, dt) {
       if (!n.live) return; n.t += dt;
@@ -523,12 +522,12 @@
     }
 
     /* ---- drapeaux de corner ---- */
-    const flags = [];
+    const flags = [], mFanion = mat.tissu(C.rouge, .95, .68);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
-      const g = new T.Group(); g.position.set(s[0] * W / 2, 0, s[1] * L / 2);
-      const q = new Geo(); q.tube([[0, 0, 0, .06], [0, 2.1, 0, .06], [0, 2.14, 0, .02]], 7, { color: '#ffffff' }); q.tube([[0, 0, 0, .068], [0, .28, 0, .068]], 7, { color: C.encre }); g.add(outlined(q.build(), toon({ vertexColors: true })));
-      const fg = new T.PlaneGeometry(.95, .68, 6, 2); fg.translate(.475, 1.74, 0);
-      const f = new T.Mesh(fg, new T.MeshBasicMaterial({ color: C.rouge, side: T.DoubleSide })); f.castShadow = true; g.add(f); f.rotation.y = s[0] > 0 ? .5 : 2.6;
+      const g = new T.Group(); g.position.set(s[0] * W / 2, 0, s[1] * L / 2); g.name = 'fanion' + flags.length;
+      const q = new Geo(); q.tube([[0, 0, 0, .06], [0, 2.1, 0, .06], [0, 2.14, 0, .02]], 16, { color: '#ffffff' }); q.tube([[0, 0, 0, .068], [0, .28, 0, .068]], 7, { color: C.encre }); g.add(outlined(q.build(), mLaque));
+      const fg = new T.PlaneGeometry(.95, .68, 14, 4); fg.translate(.475, 1.74, 0);
+      const f = new T.Mesh(fg, mFanion); f.castShadow = true; g.add(f); f.rotation.y = s[0] > 0 ? .5 : 2.6;
       scene.add(g); flags.push({ geo: fg, x: Float32Array.from(fg.attributes.position.array), ph: flags.length });
     });
 
@@ -551,26 +550,8 @@
 
     /* ============ 5. BALLE, DÉS, ACCESSOIRES ============ */
     const ball = { pos: v3(0, BRB, 0), spin: v3(), r: BRB, rTo: BRB, follow: null, vis: true };
-    (function () {
-      const f = (1 + Math.sqrt(5)) / 2, V = [], F = [];
-      [[0, 1, f], [1, f, 0], [f, 0, 1]].forEach(b => { for (let a = -1; a <= 1; a += 2) for (let c = -1; c <= 1; c += 2) { const q = b.slice(); let k = 0; for (let i = 0; i < 3; i++) if (q[i]) { q[i] *= k ? c : a; k++; } V.push(v3(q[0], q[1], q[2]).normalize()); } });
-      const g3 = 1 / f; for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) { for (let c = -1; c <= 1; c += 2) F.push(v3(a, b, c).normalize()); F.push(v3(0, a * f, b * g3).normalize(), v3(a * f, b * g3, 0).normalize(), v3(b * g3, 0, a * f).normalize()); }
-      // l'icosaèdre (V) et le dodécaèdre (F) doivent être duaux : on vérifie l'orientation
-      const best = F[0], dots = V.map(v => v.dot(best)).sort((a, b) => b - a); if (dots[0] - dots[2] > .02) V.forEach(v => { const t = v.x; v.x = v.z; v.z = t; });
-      const tex = cv(512, 256, function (g, w, h) {
-        const im = g.createImageData(w, h), d = im.data, q = v3();
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const th = (y + .5) / h * Math.PI, ph = (x + .5) / w * TAU; q.set(-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th));
-          let p1 = 0, h1 = 0, h2 = 0; for (let i = 0; i < 12; i++) p1 = Math.max(p1, q.dot(V[i])); for (let i = 0; i < 20; i++) { const e = q.dot(F[i]); if (e > h1) { h2 = h1; h1 = e; } else if (e > h2) h2 = e; }
-          p1 /= 2.32744; h1 /= 2.26728; h2 /= 2.26728; const dk = p1 - h1; let c;
-          if (dk > .0008) c = 16; else if (h1 - Math.max(h2, p1) < .0052) c = 92; else c = 252;
-          const i = (y * w + x) * 4; d[i] = d[i + 1] = c; d[i + 2] = c + (c > 200 ? 3 : 6); d[i + 3] = 255;
-        }
-        g.putImageData(im, 0, 0);
-      });
-      ball.g = outlined(new T.SphereGeometry(1, 28, 20), toon({ map: tex, emissive: 0x333333 }), OLball); scene.add(ball.g);
-      ball.blob = new T.Mesh(blobGeo, blobMat); ball.blob.renderOrder = 1; scene.add(ball.blob);
-    })();
+    ball.g = outlined(new T.SphereGeometry(1, 40, 28), mat.cuir(), OLball); ball.g.name = 'ballon'; scene.add(ball.g); // les noms servent aux gros plans de captures.mjs
+    ball.blob = new T.Mesh(blobGeo, blobMat); ball.blob.renderOrder = 1; scene.add(ball.blob);
     // anneau de possession sous la balle
     const ring = new T.Mesh(new T.RingGeometry(1.0, 1.28, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); ring.renderOrder = 3; scene.add(ring);
     const ring2 = new T.Mesh(new T.RingGeometry(1.28, 1.42, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: C.noir, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); ring2.renderOrder = 3; ring.add(ring2);
@@ -600,15 +581,8 @@
     /* ---- dés ---- */
     const FACE = { 3: v3(1, 0, 0), 4: v3(-1, 0, 0), 1: v3(0, 1, 0), 6: v3(0, -1, 0), 2: v3(0, 0, 1), 5: v3(0, 0, -1) };
     const dice = (function () {
-      const g = new T.BoxGeometry(1, 1, 1, 6, 6, 6), P0 = g.attributes.position, Q = g.attributes.normal, U = g.attributes.uv, r = .17, vals = [3, 4, 1, 6, 2, 5], nf = 49;
-      for (let i = 0; i < P0.count; i++) {
-        _a.fromBufferAttribute(P0, i); _b.set(clamp(_a.x, -.5 + r, .5 - r), clamp(_a.y, -.5 + r, .5 - r), clamp(_a.z, -.5 + r, .5 - r)); _c.subVectors(_a, _b).normalize(); _a.copy(_b).addScaledVector(_c, r); P0.setXYZ(i, _a.x, _a.y, _a.z); Q.setXYZ(i, _c.x, _c.y, _c.z);
-        const f = Math.floor(i / nf); U.setXY(i, (f % 3 + U.getX(i)) / 3, 1 - (Math.floor(f / 3) + 1 - U.getY(i)) / 2);
-      }
-      const pip = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] };
-      const tx = (bg, ink) => cv(384, 256, function (c) { c.fillStyle = bg; c.fillRect(0, 0, 384, 256); vals.forEach((v, f) => { const x = f % 3 * 128 + 64, y = Math.floor(f / 3) * 128 + 64; pip[v].forEach(p => { c.fillStyle = v === 1 && bg === '#ffffff' ? C.rouge : ink; c.beginPath(); c.arc(x + p[0] * 31, y + p[1] * 31, v === 1 ? 22 : 14.5, 0, TAU); c.fill(); }); }); });
-      const mw = toon({ map: tx('#ffffff', C.noir) }), mb = toon({ map: tx('#0a56d6', '#ffffff') });
-      return [mw, mw, mb].map(m => { const d = outlined(g, m, outlineMat(C.noir, 1.3)); d.visible = false; scene.add(d); return { g: d, on: false, equipe: p => { d.body.material = p ? mb : mw; } }; });
+      const g = mat.geoDe(.17), mw = mat.resine('#f1f0ec', C.noir, C.rouge), mb = mat.resine('#0a56d6', '#f4f6fa');
+      return [mw, mw, mb].map((m, i) => { const d = outlined(g, m, outlineMat(C.noir, 1.3)); d.visible = false; d.name = 'de' + i; scene.add(d); return { g: d, on: false, equipe: p => { d.body.material = p ? mb : mw; } }; });
     })();
     const DS = 1.15;
     function hideDice() { dice.forEach(d => { d.g.visible = false; }); }
@@ -616,16 +590,19 @@
     /* ---- accessoires tenus en main ---- */
     const props = {};
     (function () {
-      const pl = (w, h, c) => { const g = new Geo(); g.box(0, 0, 0, w, h, .012, c); return outlined(g.build(), toon({ vertexColors: true }), outlineMat(C.noir, 1.2)); };
+      const mc = mat.carton(), pl = (w, h, c) => { const a = mat.geoCarte(w, h, .012, .016, c), g = outlined(a, mc, outlineMat(C.noir, 1.2)); g.children[1].geometry = a.userData.encre; return g; };
       props.yellow = pl(.15, .21, '#ffd900'); props.red = pl(.15, .21, C.rouge); [props.yellow, props.red].forEach(m => { m.position.set(0, -.15, .02); });
-      const fl = new T.Group(), q = new Geo(); q.tube([[0, .06, 0, .013], [0, -.5, 0, .013]], 6, { color: '#22252e' }); fl.add(outlined(q.build(), toon({ vertexColors: true })));
-      const ft = cv(64, 64, function (g) { g.fillStyle = '#ffdc55'; g.fillRect(0, 0, 64, 64); g.fillStyle = C.rouge; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); g.strokeStyle = C.noir; g.lineWidth = 4; g.strokeRect(0, 0, 64, 64); });
-      const fg = new T.PlaneGeometry(.42, .34, 8, 2); fg.translate(.21, -.34, 0); props.flagGeo = fg; props.flagRest = Float32Array.from(fg.attributes.position.array);
-      fl.add(new T.Mesh(fg, new T.MeshBasicMaterial({ map: ft, side: T.DoubleSide }))); fl.position.set(0, -.04, 0); props.flag = fl;
-      const cu = new Geo(); cu.loft([[0, .001, .001], [.0, .075, .075], [.05, .07, .07], [.07, .025, .025], [.14, .02, .02], [.17, .05, .05], [.24, .105, .105], [.36, .12, .12], [.40, .135, .135], [.40, .11, .11], [.30, .085, .085], [.26, .01, .01]], 16, { color: '#ffc61a' });
-      [-1, 1].forEach(s => cu.tube([[s * .10, .24, 0, .012], [s * .19, .28, 0, .013], [s * .19, .36, 0, .013], [s * .12, .385, 0, .012]], 6, { color: '#ffb000' }));
-      props.cup = outlined(cu.build(), toon({ vertexColors: true, emissive: 0x3a2400 })); props.cup.visible = false; scene.add(props.cup);
-      Object.keys(props).forEach(k => { if (props[k].isGroup) props[k].visible = false; });
+      const fl = new T.Group(), q = new Geo(); q.tube([[0, .06, 0, .013], [0, -.5, 0, .013]], 6, { color: '#22252e' }); fl.add(outlined(q.build(), mLaque));
+      const fg = new T.PlaneGeometry(.42, .34, 14, 4); fg.translate(.21, -.34, 0); props.flagGeo = fg; props.flagRest = Float32Array.from(fg.attributes.position.array);
+      fl.add(new T.Mesh(fg, mat.tissu('#ffd21e', .42, .34, C.rouge))); fl.position.set(0, -.04, 0); props.flag = fl;
+      // coupe : socle de marbre, pied à bourrelets, vasque à godrons, lèvre ourlée, deux anses en S
+      const or = new T.Color('#ffffff'), ma = new T.Color('#0b0b10'), cu = new Geo(), sec = [[0, .001], [0, .080], [.004, .083], [.040, .080], [.046, .074], [.047, .066], [.052, .068], [.060, .066], [.070, .040], [.082, .024], [.100, .019], [.112, .021], [.118, .034], [.128, .036], [.136, .030], [.142, .020], [.156, .022], [.170, .046], [.188, .074], [.212, .096], [.240, .110], [.275, .117], [.285, .117], [.290, .123], [.296, .118], [.330, .119], [.362, .124], [.376, .130], [.386, .138], [.395, .140], [.401, .136], [.401, .128], [.380, .118], [.300, .105], [.240, .080], [.220, .001]];
+      cu.loft(sec.map(s => [s[0], s[1], s[1]]), 36, { cols: sec.map((s, i) => i < 5 ? ma : or) });
+      const anse = new T.CatmullRomCurve3([[.096, .228], [.136, .218], [.176, .240], [.194, .292], [.182, .342], [.150, .362], [.116, .340]].map(p => v3(p[0], p[1], 0))).getPoints(22);
+      [-1, 1].forEach(s => cu.tube(anse.map((p, i) => [s * p.x, p.y, 0, .0085 + .0045 * Math.sin(Math.PI * i / 22)]), 10, { color: '#ffffff', axe: [0, 0, 1] }));
+      props.cup = outlined(cu.build(), mat.metal('#ffb916', { cisele: true })); props.cup.visible = false; scene.add(props.cup);
+      props.sifflet = outlined(mat.geoSifflet(Geo), mat.metal('#c9ced8')); props.sifflet.position.set(0, .066, .205); props.sifflet.rotation.y = Math.PI; props.sifflet.scale.setScalar(.72); // entre les lèvres
+      Object.keys(props).forEach(k => { if (props[k].isGroup) { props[k].visible = false; props[k].name = k; } });
     })();
 
     /* ---- confettis, éclats, herbe de premier plan ---- */
@@ -662,7 +639,7 @@
     teams.forEach(t => t.forEach((c, i) => { c.rang = i; })); // rang 0 : le joueur à l'avatar
     const teams0 = teams.map(t => t.map(c => c.num)), avs0 = teams.map(t => t.map(c => c.o.av));
     ref.vis = lines.vis = false;
-    ref.b.haR.add(props.yellow); ref.b.haR.add(props.red); lines.b.haR.add(props.flag);
+    ref.b.haR.add(props.yellow); ref.b.haR.add(props.red); ref.b.head.add(props.sifflet); lines.b.haR.add(props.flag);
     const chars = teams[0].concat(teams[1], keepers, [ref, lines]);
     const players = teams[0].concat(teams[1], keepers);
 
@@ -863,7 +840,7 @@
       ref.vis = lines.vis = false; players.forEach(c => { c.joy(false); c.auto = false; c.vis = false; c.loop = null; c.air = false; c.y = 0; c.k = 1; });
     }
     const focus = v3(); let focusR = 13;
-    function hideProps() { props.yellow.visible = props.red.visible = props.flag.visible = props.cup.visible = false; }
+    function hideProps() { props.yellow.visible = props.red.visible = props.flag.visible = props.cup.visible = props.sifflet.visible = false; }
     function actor(c, fn) { c.vis = true; c.auto = false; c.loop = fn || null; c.lt = Math.random() * 3; return c; }
     const loopRun = (sx, sz, o) => (c, dt) => { c.ph += dt * 14; c.x += sx * dt; c.z += sz * dt; setPose(c, runPose(c.ph, o)); };
     const loopOf = f => (c, dt) => { c.lt += dt; easePose(c, f(c.lt), 1 - Math.exp(-dt * 14)); };
@@ -1155,7 +1132,7 @@
     }
     const arbitrePret = nom => arbitre && arbitre.pret(nom);
     async function doWhistle(cx, n) {
-      const b = cellPos(bcell), x = clamp(b.x, -W / 2 + 3, W / 2 - 3), z = clamp(b.z, -L / 2 + 6, L / 2 - 6), s = view0 ? -1 : 1; cine(x, z, 9); ball.vis = false; actor(ref); ref.x = x; ref.z = z; ref.yaw = s > 0 ? .15 : Math.PI + .15; setPose(ref, runPose(0));
+      const b = cellPos(bcell), x = clamp(b.x, -W / 2 + 3, W / 2 - 3), z = clamp(b.z, -L / 2 + 6, L / 2 - 6), s = view0 ? -1 : 1; cine(x, z, 9); ball.vis = false; actor(ref); ref.x = x; ref.z = z; ref.yaw = s > 0 ? .15 : Math.PI + .15; setPose(ref, runPose(0)); props.sifflet.visible = true;
       setCam(t => ({ p: v3(x + s * (1.0 - t * .3), 1.35 + t * .1, z + s * (3.5 - t * .35)), t: v3(x + s * .05, 1.72, z), hf: 36, vf: 40, roll: -6 }), .16);
       teams[0].concat(teams[1]).slice(0, 5).forEach((c, i) => { actor(c, loopOf(idlePose)); c.x = x + s * (-6 + i * 3); c.z = z - s * (5 + i % 2 * 2); c.yaw = Math.atan2(x - c.x, z - c.z); });
       if (arbitrePret(n > 1 ? 'fin' : 'faute')) return doArbitre(cx, n > 1 ? 'fin' : 'faute');
@@ -1299,8 +1276,8 @@
       ring.material.opacity = ring2.material.opacity = blend ? smooth(blend.t / blend.d) : 1; ring.visible = view === 'board' && ball.vis && !targets.some(c => c.row === bcell.row && c.lane === bcell.lane); if (ring.visible) { ring.position.set(ball.pos.x, .018, ball.pos.z); const s = 1 + Math.sin(clock * 4) * .07; ring.scale.set(s, 1, s); }
       cadre.visible = tendu >= 0 && view === 'board' && !blend; if (cadre.visible) { const k = .5 + .5 * Math.sin(clock * (RM ? 0 : 6.5)); cBlanc.opacity = .45 + .55 * k; cBlanc.color.setRGB(1, 1 - .16 * k, 1 - .72 * k); cEncre.opacity = .55 + .35 * k; }
       goals.forEach((n, p) => { updateNet(n, dt); n.mat.opacity = view === 'board' ? ((p === 1) === (Math.cos(az) > 0) ? (ballInZone(0) || ballInZone(1) ? .14 : .45) : .9) : 1; });
-      flags.forEach(f => { const a = f.geo.attributes.position, q = f.x; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setXYZ(i, x * .97, q[i * 3 + 1] - x * .10 * (1 - (q[i * 3 + 1] - 1.4)), Math.sin(clock * 5 - x * 5 + f.ph) * .13 * x); } a.needsUpdate = true; });
-      if (props.flag.visible) { const a = props.flagGeo.attributes.position, q = props.flagRest; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; a.setZ(i, Math.sin(clock * 9 - x * 12) * .28 * x); } a.needsUpdate = true; }
+      flags.forEach(f => { const a = f.geo.attributes.position, n = f.geo.attributes.normal, q = f.x; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; const t = clock * 5 - x * 5 + f.ph, s = Math.sin(t) * .13; a.setXYZ(i, x * .97, q[i * 3 + 1] - x * .10 * (1 - (q[i * 3 + 1] - 1.4)), s * x); n.setXYZ(i, x * .65 * Math.cos(t) - s, 0, 1); } a.needsUpdate = n.needsUpdate = true; });
+      if (props.flag.visible) { const a = props.flagGeo.attributes.position, n = props.flagGeo.attributes.normal, q = props.flagRest; for (let i = 0; i < a.count; i++) { const x = q[i * 3], t = clock * 9 - x * 12, s = Math.sin(t) * .28; a.setZ(i, s * x); n.setXYZ(i, x * 3.36 * Math.cos(t) - s, 0, 1); } a.needsUpdate = n.needsUpdate = true; }
       stepFx(dt); updateParts(dt); updateTargets(); updateCam(dt); updateTrail();
       if (view === 'board') shadowBox(0, 0, Math.hypot(W, L) / 2 + 1); else shadowBox(focus.x, focus.z, focusR);
     }

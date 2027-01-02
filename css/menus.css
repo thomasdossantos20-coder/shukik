@@ -26,6 +26,7 @@
   .morceau i { display: none; }
 }
 @media (max-width: 359px) { .jou-tete { gap: 8px; } .jou-tete h1 { font-size: 25px; white-space: nowrap; padding: 9px 12px 10px; } .sons .rond { width: 40px; } }
+@media (orientation: landscape) and (max-height: 500px) { .morceau { left: calc(var(--sal) + 268px); bottom: auto; top: calc(var(--sat) + 9px); height: 46px; max-width: 232px; pointer-events: none; padding: 0 16px 1px 12px; } .morceau i { display: none; } } /* couché : en haut, jamais sur le bouton principal */
 @keyframes morceau { from { transform: translateX(-110%); } }
 @media (prefers-reduced-motion: reduce) { .morceau span { animation: none; } }
 

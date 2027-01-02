@@ -16,6 +16,15 @@
 5. **Lumière volumétrique** : faisceaux des projecteurs dans l'air du stade, fins, un peu dessinés. Le but, la balle et les visages restent nets.
 6. **Étalonnage** : ombres bleu nuit, lumières ambre, courbe franche, couleurs des cartes conservées (rouge #f40612, bleu #0b4bd8, vert #4aa528). Vignettage doux, grain fin. Noirs profonds, jamais bouchés ; aucun voile laiteux.
 
+## Quatre détails de plus
+Triés parmi les douze thèmes d'un deuxième guide (jeu de voiture, motionmaker.fr). Au cinéma seulement, jamais sur le plateau.
+- **Contact** : une tache sombre, rongée par les brins, sous chaque pied, genou, buste et sous la balle ; elle s'éteint quand le corps se lève. `contacts()` dans `scene.js`.
+- **Contre-jour** : la pointe des touffes s'éclaire quand une lampe est derrière elles. `travers()` dans `pelouse.js`.
+- **Projections** : brins, terre et gouttes, déclenchés par le contact et la vitesse : foulée, tacle, glissade, réception, frappe au sol. Rien à ajouter dans une nouvelle animation. `gerbe()` pour un cas particulier.
+- **Décor qui file** : quand la caméra suit l'action, ce qui est loin derrière le sujet s'étire ; le sujet et le filet restent nets. Une secousse ou une coupe de plan n'étire rien. `file()` dans `rendu.js`, niveaux 0 et 1.
+
+Écartés : terrain bosselé (un terrain de football est plat), sol miroir, ombres de plus en plus floues (celles des cartes sont franches). Déjà en place : relief, rugosité, reflets du décor, faisceaux, étalonnage.
+
 ## Le plateau d'abord lisible
 Vue du dessus : cases, balle, joueurs, SHUKIK-ZONE et zones jaunes se lisent au premier coup d'œil sur un petit téléphone. Effets réduits, pas de grain visible, pas d'aberration, pas de faisceau devant les cases.
 

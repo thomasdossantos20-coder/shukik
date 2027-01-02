@@ -8,8 +8,8 @@ const o = args(), vers = path.resolve(o.vers || 'sortie'); fs.mkdirSync(vers, { 
 const but = (v, t) => [{ type: 'goal', player: 0, how: 'shot', score: [1, 0] }, t, v];
 const VUES = {
   plateau: [null, .5], zone: [{ type: 'move', player: 0, from: { row: 6, lane: -1 }, to: { row: 8, lane: 0 }, how: 'pass' }, 2],
-  interception: [{ type: 'steal', player: 0, how: 'steal' }, .45], tir: [{ type: 'shot', player: 0 }, .7],
-  but0: but(0, 1), but1: but(1, 1), but2: but(2, 1), filet0: but(0, 2.2), fete0: but(0, 4.2), fete1: but(1, 4.6), fete2: but(2, 5.2),
+  interception: [{ type: 'steal', player: 0, how: 'steal' }, .45], tir: [{ type: 'shot', player: 0 }, .7], envol: [{ type: 'shot', player: 0 }, 1.0],
+  but0: but(0, 1), but1: but(1, 1), but2: but(2, 1), filet0: but(0, 2.2), fete0: but(0, 2.5), fete1: but(1, 2.5), fete2: but(2, 2.7), fete5: but(5, 3.1),
   arret: [{ type: 'saved', player: 1, how: 'card', ball: { row: 8, lane: 0 } }, .8], carton: [{ type: 'yellow', player: 1, count: 1 }, .9],
   des: [{ type: 'diceReady', kind: 'penalty', attacker: 0 }, 1.2], victoire: [{ type: 'over', winner: 0, score: [2, 1] }, 2.4],
   desTireur: [{ type: 'diceAttack', kind: 'penalty', attacker: 0, attack: [5, 3] }, 1.9], desGardien: [{ type: 'diceDefense', kind: 'penalty', attacker: 0, attack: [6, 1], defense: 4, result: 'saved' }, 1.9],
@@ -37,12 +37,12 @@ for (const n of voulues) {
   const gros = PRES[n], v = VUES[gros ? gros[0] : n]; if (!v) continue;
   const info = await p.evaluate(async ([v, gros]) => {
     const s = SHUKIK.Scene, i = s._i, d = i._dbg; if (!d) return '2d';
-    d.manual(true); s.reset({ row: 8, lane: 0 }); i._variant = v[2] == null ? null : v[2];
+    d.manual(true); s.reset({ row: 8, lane: 0 }); i._variant = i._fin = i._fete = v[2] == null ? null : v[2]; i._geste = 2; // toujours le même geste et la même fête, pour comparer
     if (v[0] === null) s.reset({ row: 5, lane: 1 }); else if (v[0].type === 'move' || v[0].type === 'steal') s.reset({ row: 6, lane: -1 });
     if (v[0]) s.play(v[0]);
     const t = ms => new Promise(r => setTimeout(r, ms)); // les promesses des cinématiques avancent entre deux images
     for (let k = 0; k < v[1] * 60; k++) { d.step(1 / 60); await Promise.resolve(); if (k % 4 === 0) await t(0); }
-    d.step(0);
+    d.step(gros || !v[0] ? 0 : 1 / 60);
     if (gros) { // la caméra va voir l'objet de tout près, sans les traits de vitesse
       const o = d.scene.getObjectByName(gros[1]); o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements, k = gros[4] || [0, 0, 0], c = [0, 1, 2].map(i => e[12 + i] + k[i]);
       d.cam.position.set(c[0] + gros[2][0], c[1] + gros[2][1], c[2] + gros[2][2]); d.cam.up.set(0, 1, 0); d.cam.fov = gros[3]; d.cam.lookAt(c[0], c[1], c[2]); d.cam.updateProjectionMatrix(); d.cam.updateMatrixWorld(true);

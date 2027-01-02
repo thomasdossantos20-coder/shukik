@@ -7,7 +7,9 @@
    S.Rendu.creer(THREE, { renderer, scene, cam, projecteurs, calme })
      -> { dessiner(dt, infos), taille(w, h, dpr), niveau(q), direct(), infos(), liberer(), brut(oui), regle, actif } ou null (le jeu dessine alors en direct)
    projecteurs : [{ x, y, z, dx, dy, dz }] en coordonnées monde ; d = direction du faisceau. calme : mouvement réduit.
-   infos : { plateau: 0..1, net: true pour une image isolée, sans fondu depuis la précédente }.
+   infos : { plateau: 0..1, sujet: distance de ce qu'on regarde, tremble: secousse en cours (elle ne doit rien étirer), net: true pour une image isolée, sans fondu depuis la précédente }.
+   Décor qui file : quand la caméra suit une action, ce qui est loin derrière le sujet s'étire dans le sens du mouvement ;
+   le sujet reste net. Une seule lecture de l'image et de sa profondeur, rien n'est dessiné deux fois.
 
    Ce qui éclaire : material.userData.eclat = k (2 à 10). La couleur est multipliée par k le temps
    du dessin, puis remise ; un ShaderMaterial reçoit k dans son uniform uEclat s'il en a un. Toute
@@ -30,7 +32,7 @@
   // réglages : [plateau, cinéma]
   const REGLE = {
     expo: [.97, .98], contraste: [.22, .50], vert: [.15, .28], ombres: [.35, 1], ambre: [.3, 1],
-    vignette: [.10, .34], grain: [0, .024], halo: [0, 1], faisceaux: [0, 1], trainee: [0, 1]
+    vignette: [.10, .34], grain: [0, .024], halo: [0, 1], faisceaux: [0, 1], trainee: [0, 1], file: [0, .85]
   };
 
   const SORTIE = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -111,14 +113,23 @@
 
     /* ---- dernière passe : réunion et étalonnage ---- */
     const noir = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); noir.needsUpdate = true;
-    const U = { tImage: { value: null }, tHalo: { value: noir }, tRai: { value: noir }, tTrait: { value: noir }, uForces: { value: new T.Vector3() }, uG: { value: new T.Vector4() }, uO: { value: new T.Vector4() }, uGrain: { value: v2() }, uCadre: { value: v2() }, uBrut: { value: 0 } };
+    const U = { tImage: { value: null }, tHalo: { value: noir }, tRai: { value: noir }, tTrait: { value: noir }, uForces: { value: new T.Vector3() }, uG: { value: new T.Vector4() }, uO: { value: new T.Vector4() }, uGrain: { value: v2() }, uCadre: { value: v2() }, uBrut: { value: 0 }, tFond: { value: noir }, uRepro: { value: new T.Matrix4() }, uFile: { value: new T.Vector3() }, uNF: { value: v2() } };
     const mFin = matiere('etalonnage', U, LIRE + `
-      uniform sampler2D tImage, tHalo, tRai, tTrait; uniform vec3 uForces; uniform vec4 uG, uO; uniform vec2 uGrain, uCadre; uniform float uBrut; // uG : exposition, contraste, vert, vignette ; uO : ombres, ambre
+      uniform sampler2D tImage, tHalo, tRai, tTrait; uniform vec3 uForces; uniform vec4 uG, uO; uniform vec2 uGrain, uCadre, uNF; uniform float uBrut; uniform sampler2D tFond; uniform mat4 uRepro; uniform vec3 uFile; // uG : exposition, contraste, vert, vignette ; uO : ombres, ambre
       float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       vec3 coder(vec3 c) { vec3 a = sqrt(c), b = sqrt(a); return max(.662003 * a + .684122 * b - .323584 * sqrt(b) - .022541 * c, 0.); }
+      float fond(vec2 p) { float d = texture2D(tFond, p).r; return smoothstep(uFile.y, uFile.z, uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x))); } // 0 : le sujet, 1 : le décor
+      vec3 file(vec3 net) {
+        float m = fond(vUv); if (m < .02) return net;
+        vec4 a = uRepro * vec4(vec3(vUv, texture2D(tFond, vUv).r) * 2. - 1., 1.); vec2 ve = (vUv - a.xy / a.w * .5 - .5) * uFile.x * m; float l = length(ve); // chemin parcouru depuis l'image d'avant
+        if (l < .0015) return net; ve *= min(1., .05 / l);
+        float j = h(gl_FragCoord.xy), p = .25; vec3 s = net * p;
+        for (int i = 0; i < 8; i++) { vec2 q = clamp(vUv + ve * ((float(i) + j) / 8. - .5), .001, .999); float w = fond(q) + .001; s += min(lire(tImage, q), vec3(2.)) * w; p += w; } // jamais un morceau du sujet dans la traînée
+        return mix(net, s / p, smoothstep(.0015, .005, l));
+      }
       void main() {
         if (uBrut > .5) { gl_FragColor = vec4(min(texture2D(tImage, vUv).rgb, 1.), 1.); return; }
-        vec3 x = min(lire(tImage, vUv), vec3(2.));
+        vec3 x = min(lire(tImage, vUv), vec3(2.)); if (uFile.x > .001) x = file(x);
         float v = smoothstep(.12, .72, (x.g - max(x.r, x.b)) / (x.g + .002)) * uG.z;          // l'herbe : du vert fluo au vert profond des cartes
         x = mix(x, vec3(x.r + x.g * .145, x.g * .77, x.b * .45), v);
         x = x * uG.x + texture2D(tRai, vUv).rgb * uForces.y;
@@ -135,7 +146,7 @@
       }`);
 
     /* ---- images intermédiaires ---- */
-    function liberer() { if (!cibles) return; const c = cibles; cibles = null; [c.scene, c.rai, c.t1, c.t2].concat(c.bas, c.haut).forEach(x => { if (x) { if (x.depthTexture) x.depthTexture.dispose(); x.dispose(); } }); [U.tHalo, U.tRai, U.tTrait].forEach(u => { u.value = noir; }); U.tImage.value = null; }
+    function liberer() { if (!cibles) return; const c = cibles; cibles = null; [c.scene, c.rai, c.t1, c.t2].concat(c.bas, c.haut).forEach(x => { if (x) { if (x.depthTexture) x.depthTexture.dispose(); x.dispose(); } }); [U.tHalo, U.tRai, U.tTrait].forEach(u => { u.value = noir; }); U.tImage.value = null; U.tFond.value = noir; suivi = false; }
     function preparer() {
       const avec = q < 2, c = { bas: [], haut: [] }, s = c.scene = cible(L, H, { depthBuffer: true, samples: lisse });
       s.texture.colorSpace = T.SRGBColorSpace; s.isXRRenderTarget = true; // Three.js r160 : les matières gardent le codage de l'écran dans cette cible, donc les mêmes programmes
@@ -162,6 +173,12 @@
 
     // du petit halo blanc au grand halo orangé
     const TEINTES = [[.24, .205, .145], [.19, .13, .062], [.13, .070, .024], [.085, .038, .009], [.05, .019, .003]], regard = new T.Vector3();
+    // mouvement de la caméra depuis l'image d'avant ; une coupe de plan n'en est pas un
+    const vp = new T.Matrix4(), vp0 = new T.Matrix4(), oeil0 = new T.Vector3(), dir0 = new T.Vector3(), dir1 = new T.Vector3(); let suivi = false;
+    function bouge(dt, net) {
+      vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); cam.getWorldDirection(dir1); const ok = suivi && !net && dt > .001 && oeil0.distanceTo(cam.position) < 1.5 && dir0.dot(dir1) > .96;
+      if (ok) U.uRepro.value.copy(vp).invert().premultiply(vp0); if (net) suivi = false; else if (dt > .001 || !suivi) { vp0.copy(vp); oeil0.copy(cam.position); dir0.copy(dir1); suivi = true; } return ok ? Math.min(2, 1 / 60 / dt) : 0;
+    }
     const entre = (n, k) => regle[n][0] + (regle[n][1] - regle[n][0]) * k;
 
     function dessiner(dt, infos) {
@@ -172,7 +189,8 @@
       const k = infos && infos.net ? vise : cine;
       // faisceaux : jamais quand la caméra plonge vers le terrain
       const pente = cam.getWorldDirection(regard).y, fR = c.rai ? entre('faisceaux', k) * Math.min(1, Math.max(0, (pente + .42) / .3)) : 0, fH = lampes.length ? entre('halo', k) : 0, fT = c.t1 ? entre('trainee', k) * fH : 0;
-      if (c.scene.depthTexture) R.properties.get(c.scene).__ignoreDepthValues = fR <= .01; // la profondeur n'est recopiée que si elle sert
+      const fF = c.scene.depthTexture && !o.calme ? bouge(dt, infos && infos.net) * entre('file', k) * Math.max(0, 1 - (infos && infos.tremble || 0) * 8) : 0, su = Math.min(30, infos && infos.sujet || 8);
+      if (c.scene.depthTexture) R.properties.get(c.scene).__ignoreDepthValues = fR <= .01 && fF <= .01; // la profondeur n'est recopiée que si elle sert
 
       allumer(); try { R.setRenderTarget(c.scene); R.render(scene, cam); } finally { eteindre(); }
       compte = { calls: R.info.render.calls, tris: R.info.render.triangles };
@@ -187,6 +205,7 @@
       }
       if (fR > .01) { const u = mRai.uniforms; u.tFond.value = c.scene.depthTexture; u.uTaille.value.set(c.rai.width, c.rai.height); u.uNF.value.set(cam.near, cam.far); u.uT.value = o.calme ? 0 : temps; R.setRenderTarget(c.rai); R.render(rayons, cam); U.tRai.value = c.rai.texture; }
 
+      U.tFond.value = fF > .01 ? c.scene.depthTexture : noir; U.uFile.value.set(fF > .01 ? fF * 1.6 : 0, su * 1.35 + 1.5, su * 2.2 + 6); U.uNF.value.set(cam.near, cam.far);
       U.tImage.value = c.scene.texture; U.uForces.value.set(fH > .01 ? fH : 0, fR > .01 ? fR : 0, fT > .01 ? fT : 0);
       U.uG.value.set(entre('expo', k), entre('contraste', k), entre('vert', k), entre('vignette', k)); U.uO.value.set(entre('ombres', k), entre('ambre', k), 0, 0);
       U.uGrain.value.set(o.calme ? 0 : entre('grain', k), o.calme ? 0 : Math.floor(temps * 18) % 64 * 17.3); U.uCadre.value.set(L < H ? .85 : 1, L < H ? 1 : .85);

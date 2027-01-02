@@ -1,5 +1,5 @@
 /* SHUKIK : joue un match entier en touchant les vrais boutons, et signale erreurs, blocages et fluidité.
-   node match.mjs [--mode=cpu|duo] [--format=express|complet] [--taille=390x844] [--vers=DOSSIER] [--adresse='?...'] [--racine=...] [--rapide] */
+   node match.mjs [--mode=cpu|duo] [--format=express|complet] [--taille=390x844] [--vers=DOSSIER] [--adresse='?...'] [--racine=...] [--rapide] [--site=https://... : essayer la version en ligne] */
 import fs from 'node:fs';
 import path from 'node:path';
 import { args, taille, servir, navigateur, page, RACINE } from './commun.mjs';
@@ -7,7 +7,7 @@ import { robot } from './robot.mjs';
 const o = args(), vers = o.vers && path.resolve(o.vers); if (vers) fs.mkdirSync(vers, { recursive: true });
 const srv = await servir(o.racine ? path.resolve(o.racine) : RACINE), nav = await navigateur(), { p, erreurs } = await page(nav, taille(o.taille), +(o.echelle || 2), +(o.graine || 7));
 if (o.rapide) await p.addInitScript(() => localStorage.setItem('shukik.vitesse', '2'));
-await p.goto(srv.url + (typeof o.adresse === 'string' ? o.adresse : '')); await p.waitForFunction(() => document.querySelector('#menus button')); await p.waitForTimeout(800);
+await p.goto((o.site || srv.url) + (typeof o.adresse === 'string' ? o.adresse : '')); await p.waitForFunction(() => document.querySelector('#menus button')); await p.waitForTimeout(800);
 await p.getByRole('button', { name: 'Jouer', exact: true }).click(); await p.waitForTimeout(500);
 if (o.mode === 'duo') await p.getByText('Même écran', { exact: true }).click();
 if (o.format !== 'complet') await p.getByText('Express', { exact: true }).click();

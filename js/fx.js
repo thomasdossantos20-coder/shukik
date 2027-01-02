@@ -197,6 +197,16 @@
       });
     });
   }
+  // une bande en travers de l'écran, deux yeux, des traits de vitesse : 0,8 s, sans jamais retenir le jeu
+  function regard(o) {
+    if (turbo || !couche || reduit.matches) return vite();
+    const d = mettre('fx-regard eq' + o.equipe), b = document.createElement('div'), v = document.createElement('div'), y = document.createElement('div');
+    b.className = 'fr-bande'; v.className = 'fr-vitesse'; y.className = 'fr-yeux'; y.innerHTML = o.yeux; b.append(v, y); d.appendChild(b); d.style.top = o.y + 'px'; d.style.height = o.h + 'px';
+    const c = o.equipe ? -1 : 1;
+    anim(v, [{ transform: 'translateX(' + 26 * c + '%)' }, { transform: 'translateX(' + -26 * c + '%)' }], { duration: 800, easing: 'linear' });
+    anim(y, [{ transform: 'translateX(' + 34 * c + '%) scale(1.3)' }, { transform: 'translateX(0) scale(1.04)', offset: .3 }, { transform: 'translateX(' + -4 * c + '%) scale(1)' }], { duration: 800, easing: 'ease-out' });
+    return anim(d, [{ transform: 'translateX(' + 108 * c + '%) scaleY(.2)' }, { transform: 'translateX(0) scaleY(1)', offset: .2 }, { transform: 'translateX(0) scaleY(1)', offset: .78 }, { transform: 'translateX(' + -108 * c + '%) scaleY(.5)' }], { duration: 800, easing: 'ease-in-out' }).then(() => d.remove());
+  }
   // étincelles et confettis sur une seule toile ; elle s'arrête d'elle-même
   function gerbe(parent, equipe, W, H) {
     const c = document.createElement('canvas'), g = c.getContext('2d'), k = Math.min(devicePixelRatio || 1, 1.5); if (!g) return;
@@ -241,7 +251,7 @@
 
   S.FX = {
     monter: monter, vider: vider, wait: wait, anim: anim, voler: voler, montrer: montrer, impact: impact,
-    bandeau: bandeau, but: but, rayons: rayons, secouer: secouer, vibrer: vibrer, claquer: claquer, punch: punch,
+    bandeau: bandeau, but: but, regard: regard, rayons: rayons, secouer: secouer, vibrer: vibrer, claquer: claquer, punch: punch,
     vitesse: k => regler(() => { base = k; }),
     elan: k => { if (elan !== k) regler(() => { elan = k; }); },
     geler: b => { if (gele !== b) { regler(() => { gele = b; }); secours.forEach(c => (b ? c.stop() : c.go())); } },

@@ -31,4 +31,4 @@ La session principale est l'orchestrateur (`.claude/agents/orchestrateur.md`) : 
 | `appstore` | préparation d'une version iPhone ; ne publie rien |
 
 ## Essais
-`cd outils/essais && npm install`, puis `captures.mjs`, `planche.mjs`, `match.mjs`, `perf.mjs` (mode d'emploi en tête de chaque fichier).
+`cd outils/essais && npm install`, puis `captures.mjs`, `planche.mjs`, `match.mjs`, `enligne.mjs`, `film.mjs`, `but-ecran.mjs`, `fragile.mjs`, `perf.mjs` (mode d'emploi en tête de chaque fichier).

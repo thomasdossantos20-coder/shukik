@@ -1,7 +1,7 @@
 /* =====================================================================
    SHUKIK : têtes des joueurs 3D, faites à partir des avatars.
    Le visage est celui de S.Avatar.svg (yeux, sourcils, bouche, barbe, lunettes), posé sur un crâne qui suit
-   le même contour. Chaque coupe d'avatar a sa version en volume. js/avatar.js n'est pas modifié.
+   le même contour. Chaque coupe d'avatar a sa version en volume. Les liserés de bord (data-bord) sont retirés : ici, c'est la vraie lumière qui les fait.
 
    Repère : celui des avatars, en pixels. x vers la gauche du joueur (0 = axe), y vers le bas (76 sommet, 258 menton),
    z vers l'avant. UN pixel = K mètre.
@@ -37,8 +37,8 @@
   // point à l'angle th (0 : devant, positif vers la gauche du joueur), hauteur y, à la distance d de la peau
   const EXP = 2.25;
   const pt = (th, y, d, fem) => {
-    const r = coupeA(y, fem), s = Math.sin(th), c = Math.cos(th), n = Math.pow(Math.pow(Math.abs(s), EXP) + Math.pow(Math.abs(c), EXP), -1 / EXP), haut = Math.max(0, (150 - y) / 74);
-    return [(r[0] + d) * s * n, y - d * haut, ((c > 0 ? r[1] : r[2]) + d) * c * n];
+    const r = coupeA(y, fem), s = Math.sin(th), c = Math.cos(th), n = Math.pow(Math.pow(Math.abs(s), EXP) + Math.pow(Math.abs(c), EXP), -1 / EXP), haut = Math.max(0, (150 - y) / 74), e = d * Math.sqrt(Math.max(.1, 1 - haut * haut * .9)); // l'épaisseur suit l'arrondi du crâne
+    return [(r[0] + e) * s * n, y - d * haut, ((c > 0 ? r[1] : r[2]) + e) * c * n];
   };
   // cheveux qui tombent : sous les joues, ils ne rentrent pas dans le cou
   const tombe = (th, y, d) => { const p = pt(th, Math.min(y, 186), d); if (y > 186) p[1] = y; return p; };
@@ -55,10 +55,11 @@
     const e = cache[cle]; if (e) { if (e.pret) fn(e.im); else e.att.push(fn); return; }
     try {
       const doc = new DOMParser().parseFromString(S.Avatar.svg(cfg, { mood: humeur }), 'image/svg+xml'), svg = doc.documentElement, tete = svg.lastElementChild;
-      const l = Array.from(tete.children), i0 = l.findIndex(n => n.tagName === 'clipPath'), d = l[i0].firstElementChild.getAttribute('d');
+      const l = Array.from(tete.children), i0 = (tete.querySelectorAll('[data-bord]').forEach(n => n.remove()), l.findIndex(n => n.tagName === 'clipPath')), d = l[i0].firstElementChild.getAttribute('d');
       const i1 = l.findIndex((n, i) => i > i0 + 1 && n.getAttribute('d') === d && n.getAttribute('fill') === 'none'); // le contour ; après lui viennent les cheveux
       if (i0 < 0 || i1 < 0) return;
-      let dedans = ''; const xs = new XMLSerializer(); l.slice(i0 + 2, i1).forEach(n => { n.removeAttribute('clip-path'); dedans += xs.serializeToString(n); });
+      let dedans = ''; const xs = new XMLSerializer(); l.slice(i0 + 2, i1).forEach((n, i) => { if (!i) n.removeAttribute('clip-path'); // la peau déborde du contour, les yeux non
+        dedans += xs.serializeToString(n); });
       const im = new Image(), o = cache[cle] = { im: im, pret: false, att: [fn] };
       im.onload = () => { o.pret = true; o.att.forEach(f => f(im)); o.att = []; };
       im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + VUE.join(' ') + '" width="' + VUE[2] * 3 + '" height="' + VUE[3] * 3 + '">' + dedans + '</svg>');
@@ -97,7 +98,7 @@
     });
     cheveux();
     if (a(cfg, 'bandeau')) { // par-dessus les cheveux
-      const d = { afro: 9, boucles: 12, rase: 7, degrade: 6, dreads: 19 }[cfg.coupe] || 13, c = cfg.teinte === 'rouge' || cfg.teinte === 'roux' ? '#ffffff' : '#f40612', by = th => 124 + 12 * (1 - Math.cos(th)) / 2, prof = [[-9, -4], [-9, 0], [0, 1.5], [9, 0], [9, -4]];
+      const d = { afro: 9, boucles: 12, rase: 7, degrade: 6, dreads: 22 }[cfg.coupe] || 13, c = cfg.teinte === 'rouge' || cfg.teinte === 'roux' ? '#ffffff' : '#f40612', by = th => 124 + 12 * (1 - Math.cos(th)) / 2, prof = [[-9, -4], [-9, 0], [0, 1.5], [9, 0], [9, -4]];
       q.grille(5, 28, (j, i) => { const th = i / 28 * 2 * Math.PI - Math.PI; return monde(pt(th, by(th) + prof[j][0], d + prof[j][1])); }, { bone: B, centre: monde([0, 130, 0]), color: c });
     }
 
@@ -107,10 +108,11 @@
       const ton = () => h0.clone().lerp(R() < .5 ? h1 : h2, R() * .22);
       // mèche en feuille le long d'un chemin ch(0..1) en pixels, largeur w ; carre : bout coupé net
       const COUPES_A = [0, .16, .4, .68, .88, 1], PROFIL = [.5, .86, 1, .72, .36, .02], POINTE = [1, 1, .92, .68, .38, .02], NET = [.6, .9, 1, 1, .98, .9];
+      const COUPES_L = [0, .05, .13, .25, .42, .64, .86, 1], PROFIL_L = [.5, .8, .96, 1, 1, .84, .44, .02], NET_L = [.6, .85, .96, 1, 1, 1, .98, .9];
       const CENTRE = [0, 146, -4];
       function meche(ch, w, m) {
-        m = m || {}; const c0 = m.c || ton(), lum = m.lum == null ? R() < .32 : m.lum, pr = m.net ? NET : m.pointe ? POINTE : PROFIL, d = new T.Vector3(), n = new T.Vector3(), l = new T.Vector3();
-        const pts = COUPES_A.map(ch), cols = COUPES_A.map((k, j) => j < 1 ? c0.clone().lerp(h1, .75) : lum && (j === 1 || j === 2) ? c0.clone().lerp(h2, j === 2 ? .5 : .3) : c0);
+        m = m || {}; const c0 = m.c || ton(), lum = m.lum == null ? R() < .32 : m.lum, pr = m.long ? (m.net ? NET_L : PROFIL_L) : m.net ? NET : m.pointe ? POINTE : PROFIL, d = new T.Vector3(), n = new T.Vector3(), l = new T.Vector3();
+        const CA = m.long ? COUPES_L : COUPES_A, j0 = m.long ? 2 : 1, pts = CA.map(ch), cols = CA.map((k, j) => j < 1 ? c0.clone().lerp(h1, .75) : lum && (j === j0 || j === j0 + 1) ? c0.clone().lerp(h2, j > j0 ? .5 : .3) : c0);
         const rings = pts.map((p, j) => {
           const u = pts[Math.max(0, j - 1)], v = pts[Math.min(pts.length - 1, j + 1)]; d.set(v[0] - u[0], u[1] - v[1], v[2] - u[2]).normalize();
           const ce = m.centre || CENTRE; n.set(p[0] - ce[0], ce[1] - p[1], p[2] - ce[2]); if (p[1] > ce[1]) n.y *= .25; n.addScaledVector(d, -n.dot(d)); if (n.lengthSq() < 1e-4) n.set(0, 0, -1); n.normalize(); l.crossVectors(d, n).normalize();
@@ -125,21 +127,24 @@
       // sème n mèches sur le cuir chevelu
       function semis(n, f, y0, ex) { for (let i = 0; i < n; i++) { const th = ((i * 2.39996 + R() * .5) % (2 * Math.PI)) - Math.PI, l = lisiere(th), y = (y0 || 82) + (212 - (y0 || 82)) * Math.pow((i + .5) / n, ex || .85); if (y < l - 5) f(th, y, l); } }
       // mèche plaquée puis décollée : de (th, y) à (th + dt, y + L), distance d0 -> d1
-      const file = (th, y, dt, L, d0, d1, w, m) => { const p = (m && m.p) || 1.7, on = (m && m.onde) || 0, f = R() * 6; meche(k => tombe(th + dt * Math.pow(k, (m && m.q) || 1.4) + on * Math.sin(k * 7 + f) * k, y + L * k, d0 + (d1 - d0) * Math.pow(k, p)), w, m); };
+      const file = (th, y, dt, L, d0, d1, w, m) => { const p = (m && m.p) || 1.7, on = (m && m.onde) || 0, f = R() * 6; meche(k => tombe(th + dt * Math.pow(k, (m && m.q) || 1.4) + on * Math.sin(k * 7 + f) * k, y + L * k, d0 + (d1 - d0) * Math.pow(k, p)), w, L > 90 ? Object.assign({ long: 1 }, m) : m); };
       // frange : n mèches de l'angle -s à s, pointes à la hauteur bas(i, x)
       const frange = (n, s, y, bas, w, dt, m) => { for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, th = x * s * RAD, b = bas(i, x); file(th * .72, y + 5 * Math.abs(x), th * .28 + dt * (.6 + R() * .8), b - y, 9, 8 + rnd(0, 4), w * rnd(.85, 1.15), Object.assign({ p: .8 }, m)); } };
-      const boule = (p, r, c) => { const m = monde(p); q.ball(m[0], m[1], m[2], r * K, r * K * .94, r * K, { bone: B, color: c || ton() }, 8); };
+      const boule = (p, r, c) => { const m = monde(p); q.ball(m[0], m[1], m[2], r * K, r * K * .94, r * K, { bone: B, color: c || ton(), enc: mat }, 8); };
       const corde = (ch, r, n) => { const p = []; for (let i = 0; i <= n; i++) { const m = monde(ch(i / n)); m.push(r * K * (i === n ? .35 : i & 1 ? 1.06 : .84)); p.push(m); } q.tube(p, 6, { bone: B, color: H[0], cols: p.map((_, i) => i & 1 ? h0 : h1.clone().lerp(h0, .3)), enc: mat }); };
-      // grandes pointes en étoile : elles partent du crâne vers l'extérieur, comme le contour des avatars
+      // chevelure en bataille : des mèches couchées en tuiles couvrent le crâne, puis de grandes pointes dressées en sortent
+      const tuiles = (n, L, w, lev) => { for (let i = 0; i < n; i++) { // en rangs décalés, du sommet vers la nuque
+        const u = (i + .5) / n, y = 78 + 118 * Math.pow(u, 1.25), th = ((i * 2.39996 + rnd(-.12, .12)) % 6.2832) - Math.PI, l = lisiere(th), ha = Math.min(1, (y - 76) / 62); if (y > l - 9 || (Math.abs(th) < .8 && y > 96)) continue;
+        file(th, y, rnd(-.26, .26), Math.min(L * (.5 + .6 * ha) * rnd(.85, 1.2), l + 22 - y), 9, 11 + lev * (1.15 - .75 * ha) * rnd(.6, 1.3), w * rnd(.8, 1.2), { p: 2, pointe: true }); } };
       const pique = (n, L, w, bas) => semis(n, (th, y) => {
         if (y > (bas || 300) || (Math.abs(th) < 46 * RAD && y > 98)) return;
-        const l = L * rnd(.75, 1.2), t0 = th + rnd(-.08, .08), a = pt(t0, y, 2), b = pt(t0 + rnd(-.12, .12), y + 9, 2), n0 = V([a[0], (a[1] - 138) * 1.05, a[2] + 6]).normalize(), t = V([b[0] - a[0], b[1] - a[1], b[2] - a[2]]).normalize();
-        const c = [a[0] + n0.x * l * .6, a[1] + n0.y * l * .6, a[2] + n0.z * l * .6], e = [a[0] + n0.x * l * .8 + t.x * l * .62, a[1] + n0.y * l * .8 + t.y * l * .62, a[2] + n0.z * l * .8 + t.z * l * .62];
-        meche(k => [0, 1, 2].map(i => (1 - k) * (1 - k) * a[i] + 2 * k * (1 - k) * c[i] + k * k * e[i]), w * rnd(.85, 1.2), { pointe: true, ep: .62 });
+        const l = L * rnd(.7, 1.25), t0 = th + rnd(-.1, .1), bo = Math.min(1, Math.max(0, (y - 84) / 90)), le = .86 - .34 * bo, tb = .5 + .4 * bo, a = pt(t0, y, 4), b = pt(t0 + rnd(-.12, .12), y + 9, 4), n0 = V([a[0], (a[1] - 138) * 1.05, a[2] + 6]).normalize(), t = V([b[0] - a[0], b[1] - a[1], b[2] - a[2]]).normalize(); // dressées sur le dessus, couchées vers la nuque
+        const c = [a[0] + n0.x * l * .62, a[1] + n0.y * l * .62, a[2] + n0.z * l * .62], e = [a[0] + n0.x * l * le + t.x * l * tb, a[1] + n0.y * l * le + t.y * l * tb, a[2] + n0.z * l * le + t.z * l * tb];
+        meche(k => [0, 1, 2].map(i => (1 - k) * (1 - k) * a[i] + 2 * k * (1 - k) * c[i] + k * k * e[i]), w * rnd(.7, 1.2), { pointe: true, ep: .55 });
       }, 77.5, 1.1);
       switch (cfg.coupe) {
-        case 'epis': calotte(9); pique(104, 44, 13.5); frange(9, 52, 90, i => (i & 1 ? 146 : 164) + rnd(-6, 5), 10, .16); break;
-        case 'courte': calotte(9); pique(96, 42, 14.5); frange(8, 56, 88, (i, x) => 134 + 34 * (x + 1) / 2 + rnd(-5, 5), 12.5, .42); break;
+        case 'epis': calotte(9); tuiles(96, 50, 13.5, 16); pique(64, 46, 11.5); frange(13, 52, 90, i => (i & 1 ? 145 : 163) + rnd(-7, 6), 8, .16); break;
+        case 'courte': calotte(9); tuiles(92, 54, 14.5, 15); pique(50, 44, 12); frange(8, 56, 88, (i, x) => 134 + 34 * (x + 1) / 2 + rnd(-5, 5), 12.5, .42); break;
         case 'rideau': {
           calotte(10);
           for (let i = 0; i < 30; i++) { const s = i & 1 ? 1 : -1, k = (i >> 1) / 14, th = s * (62 + 116 * k) * RAD; file(s * (8 + 150 * k) * RAD, 80 + 4 * R(), th - s * (8 + 150 * k) * RAD, rnd(118, 142), 10, rnd(15, 24), 13, { onde: .02, q: .7 }); }
@@ -149,7 +154,7 @@
         case 'rase': calotte(3.2, H[0]); break;
         case 'dreads': calotte(5); for (let i = 0; i < 30; i++) { const th = (i / 30 * 2 - 1) * Math.PI, dv = Math.abs(th) / RAD, fin = dv < 48 ? rnd(116, 128) : dv < 75 ? rnd(196, 236) : rnd(226, 262); corde(k => tombe(th * (.55 + .45 * Math.min(1, k * 2)), 80 + (fin - 80) * k, 7 + (dv < 48 ? 3 : 10) * Math.sin(Math.min(1, k * 1.4) * Math.PI * .6)), 6.6, 9); } break;
         case 'tresses': calotte(4, H[0], null, 2.6); for (let i = 0; i < 16; i++) { const th = ((i + .5) / 16 * 2 - 1) * 112 * RAD + Math.PI, d = rnd(8, 16); corde(k => tombe(th, 150 + (rnd(318, 338) - 150) * k, 5 + d * k), 6.2, 15); } break;
-        case 'boucles': calotte(14); semis(165, (th, y) => boule(pt(th, y, rnd(13, 21)), rnd(12, 16), R() < .16 ? h0.clone().lerp(h2, .45) : null), 77.5, 1.05); for (let i = 0; i < 9; i++) { const x = i / 4 - 1; boule(pt(x * 52 * RAD, 116 + rnd(0, 14) + 14 * Math.abs(x), 8), rnd(9, 12)); } break;
+        case 'boucles': calotte(18); semis(200, (th, y) => boule(pt(th, y, rnd(13, 23)), rnd(9.5, 15), R() < .16 ? h0.clone().lerp(h2, .45) : null), 77.5, 1.05); for (let i = 0; i < 9; i++) { const x = i / 4 - 1; boule(pt(x * 52 * RAD, 116 + rnd(0, 14) + 14 * Math.abs(x), 8), rnd(9, 12)); } break;
         case 'afro': calotte((th, s) => 34 - 14 * s); semis(200, (th, y) => { const f = Math.abs(th) < 50 * RAD && y > 96; boule(pt(th, y, f ? rnd(14, 24) : rnd(34, 44)), f ? 13 : rnd(16, 22), R() < .14 ? h0.clone().lerp(h2, .35) : null); }, 77.5, 1.05); break;
         case 'chignon': case 'macarons': {
           calotte(6.5, H[0], null, 1.2); const mac = cfg.coupe === 'macarons';
@@ -170,7 +175,7 @@
           if (lg) for (let i = 0; i < 12; i++) { const s = i % 3 ? 1 : -1, k = (i / 3 | 0) / 3; file(-6 * RAD, 82, (s > 0 ? 60 + 22 * k : -48 - 16 * k) * RAD, 74 + 78 * k, 11, 13, 12.5, { p: .6, q: .6 }); }
           else frange(11, 58, 86, () => rnd(152, 158), 11.5, 0, { net: true }); break;
         }
-        default: calotte(9); pique(92, 54, 16.5); frange(9, 54, 88, i => (i & 1 ? 142 : 164) + rnd(-6, 5), 10.5, .06); // pics
+        default: calotte(9); tuiles(92, 54, 14.5, 18); pique(66, 58, 13); frange(13, 54, 88, i => (i & 1 ? 142 : 163) + rnd(-7, 6), 8.4, .06); // pics
       }
     }
   }

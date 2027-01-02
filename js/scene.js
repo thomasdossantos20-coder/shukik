@@ -1254,17 +1254,25 @@
     }
 
     /* ============ 10. BOUCLE ============ */
-    let raf = 0, last = 0, lastReal = 0, lost = false, gele = false, manual = false, quality = 0, slow = 0, frames = 0, acc = 0, dpr = 1;
+    // js/rendu.js : halo, faisceaux, étalonnage ; null = dessin direct. ?qualite=0..3 impose un niveau
+    const impose = /[?&]qualite=([0-3])\b/.exec(location.search), QM = impose ? +impose[1] : 0;
+    const repli = [[-1, 0], [1, 0], [0, -1], [0, 1]].flatMap(s => { // bord du toit, si le stade ne donne pas ses projecteurs
+      const h = s[0] ? W / 2 + MX + 5 : L / 2 + MZ + 5, l = s[0] ? L / 2 + MZ : W / 2 + MX, r = []; for (let a = -l + 5; a < l; a += 12) { const x = s[0] ? s[0] * h : a, z = s[0] ? a : s[1] * h; r.push({ x: x, y: 31, z: z, dx: -x * .55 + a * .1, dy: -31, dz: -z * .55 }); } return r;
+    });
+    let rendu = null; try { rendu = S.Rendu ? S.Rendu.creer(T, { renderer: renderer, scene: scene, cam: cam, projecteurs: stade && stade.projecteurs || repli, calme: RM }) : null; } catch (e) { console.info('Rendu direct :', e && e.message); }
+    let raf = 0, last = 0, lastReal = 0, lost = false, gele = false, manual = false, quality = QM, slow = 0, frames = 0, acc = 0, dpr = 1, niv = -1;
     function resize() {
       const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight), d = clamp(Math.min(window.devicePixelRatio || 1, 2) * [1, .8, .66, .5][quality], .6, 2);
-      if (w === CW && h === CHh && d === dpr) return; CW = w; CHh = h; dpr = d; renderer.setPixelRatio(d); renderer.setSize(w, h, false); OW = w; OH = h; over.width = w; over.height = h; fit = null; 
+      if (w === CW && h === CHh && d === dpr) return; CW = w; CHh = h; dpr = d; renderer.setPixelRatio(d); renderer.setSize(w, h, false); OW = w; OH = h; over.width = w; over.height = h; fit = null; if (niv !== quality) { niv = quality; [rendu, pelouse, stade, mat].forEach(o => { if (o && o.niveau) o.niveau(quality); }); } if (rendu) rendu.taille(w, h, d);
       canvas.style.width = over.style.width = '100%'; canvas.style.height = over.style.height = '100%';
     }
-    function autoQuality(ms) { // si ça rame : on baisse la définition, puis les ombres
-      if (ms > 200 || manual) return; acc += ms; if (++frames < 50) return; const m = acc / frames; acc = frames = 0;
+    function autoQuality(ms) { // si ça rame : définition, puis faisceaux et ombres, puis dessin direct ; on ne remonte pas
+      if (ms > 200 || manual || impose) return; acc += ms; if (++frames < 50) return; const m = acc / frames; acc = frames = 0;
       if (m > 23) slow++; else slow = Math.max(0, slow - 1);
-      if (slow >= 2 && quality < 3) { slow = 0; quality++; if (quality >= 2) { sun.castShadow = false; blobs = true; } resize(); }
+      if (slow >= 2 && quality < 3) { slow = 0; quality++; sansOmbres(); resize(); }
     }
+    function sansOmbres() { if (quality >= 2) { sun.castShadow = false; blobs = true; } }
+    sansOmbres();
     function step(dt) {
       clock += dt; humeurs(dt);
       const ks = 1 - Math.exp(-dt * 7); charK += (charKTo - charK) * ks; const r0 = ball.r; ball.r += (ball.rTo - ball.r) * ks; if (view === 'board' && Math.abs(ball.pos.y - r0) < .02) ball.pos.y = ball.r;
@@ -1282,7 +1290,8 @@
       stepFx(dt); updateParts(dt); updateTargets(); updateCam(dt); updateTrail();
       if (view === 'board') shadowBox(0, 0, Math.hypot(W, L) / 2 + 1); else shadowBox(focus.x, focus.z, focusR);
     }
-    function draw() { renderer.render(scene, cam); drawFx(); }
+    function image(dt, infos) { if (rendu) rendu.dessiner(dt, infos || { plateau: view === 'board' ? 1 : 0 }); else renderer.render(scene, cam); }
+    function draw(dt) { image(dt); drawFx(); }
     function loop(now) {
       raf = 0; if (mode === 'off' || lost || gele || manual || document.hidden) return; raf = requestAnimationFrame(loop);
       const ms = Math.max(0, now - last); last = now; lastReal = performance.now(); const dt = Math.min(.1, ms / 1000) * speed;
@@ -1312,12 +1321,12 @@
       decor(w) {
         if (lost || !CW) return ''; const vus = chars.map(c => c.g).concat(ball.g, props.cup, ball.blob, ring).filter(o => o.visible); vus.forEach(o => { o.visible = false; });
         const d = w ? -1 : 1; cam.position.set(-4, 1.5, d * (L / 2 - 14)); cam.up.set(0, 1, 0); cam.fov = 64; cam.aspect = aspect(); cam.lookAt(1, 9.5, d * (L / 2 + 6)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); stands.forEach(q => { q.g.visible = true; });
-        renderer.render(scene, cam); vus.forEach(o => { o.visible = true; });
+        image(0, { plateau: 0, net: true }); vus.forEach(o => { o.visible = true; });
         const c = document.createElement('canvas'), k = Math.min(1, 1100 / Math.max(canvas.width, canvas.height)); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .84);
       },
-      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { renderer.dispose(); } catch (e) { } },
+      destroy() { abort(); mode = 'off'; if (raf) cancelAnimationFrame(raf); clearInterval(dog); if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onVis); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointercancel', onCancel); canvas.remove(); over.remove(); if (arbitre) arbitre.retirer(); try { if (rendu) rendu.liberer(); renderer.dispose(); } catch (e) { } },
       _variant: null, _geste: null,
-      _dbg: { manual(on) { manual = on; if (!on) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, step(dt) { step(dt); draw(dt); }, stepOnly: step, raw: () => renderer.render(scene, cam), sun: sun, canvas: canvas, over: over, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, quality: quality, dpr: dpr }), cam: cam, scene: scene, cell: c => { const r = proj(cellPos(c)); const b = el.getBoundingClientRect(); return [r[0] + b.left, r[1] + b.top]; }, dice: () => dice.filter(d => d.g.visible).map(d => { let best = 0, bv = -2; Object.keys(FACE).forEach(v => { const y = FACE[v].clone().applyQuaternion(d.g.quaternion).y; if (y > bv) { bv = y; best = +v; } }); return best; }), view: () => view, busy: () => !!cxCur, lose: () => renderer.forceContextLoss(), restore: () => renderer.forceContextRestore() }
+      _dbg: { manual(on) { manual = on; if (!on) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; } }, step(dt) { step(dt); draw(dt); }, stepOnly: step, raw: () => image(0), rendu: rendu, sun: sun, canvas: canvas, over: over, info: () => ({ ...(rendu ? rendu.infos() : { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, quality: quality, dpr: dpr }), cam: cam, scene: scene, cell: c => { const r = proj(cellPos(c)); const b = el.getBoundingClientRect(); return [r[0] + b.left, r[1] + b.top]; }, dice: () => dice.filter(d => d.g.visible).map(d => { let best = 0, bv = -2; Object.keys(FACE).forEach(v => { const y = FACE[v].clone().applyQuaternion(d.g.quaternion).y; if (y > bv) { bv = y; best = +v; } }); return best; }), view: () => view, busy: () => !!cxCur, lose: () => renderer.forceContextLoss(), restore: () => renderer.forceContextRestore() }
     };
     resize(); setPoss(0); goBoard(0); ballToCell(); step(0);
     renderer.compile(scene, cam);

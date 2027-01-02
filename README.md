@@ -15,6 +15,7 @@ Aucune installation : ce sont des fichiers HTML, CSS et JavaScript.
 | `js/ai.js` | L'adversaire ordinateur |
 | `js/scene.js`, `js/scene-2d.js` | La scène 3D, les joueurs, les animations, et le terrain 2D de secours |
 | `js/stade.js`, `js/public.js` | Les tribunes, le toit, les projecteurs et les supporters |
+| `js/rendu.js` | La lumière : halo et faisceaux des projecteurs, couleurs de cinéma, niveaux de qualité (`?qualite=0..3`) |
 | `js/pelouse.js`, `js/ciel.js` | L'herbe encrée, les lignes à la craie, le ciel et ses nuages |
 | `js/tetes.js` | Les têtes 3D : visage, coupe, peau et accessoires repris des avatars |
 | `js/encre.js` | Le rendu manga des joueurs : plis, muscles, mèches, hachures, ombres franches |

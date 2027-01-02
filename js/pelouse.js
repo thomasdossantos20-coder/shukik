@@ -59,10 +59,10 @@
       for (let i = 0; i < 90; i++) { const x = R() * w, y = R() * h, r = 8 + R() * 22, c = R() < .5 ? '0,0,0' : '255,255,255'; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = x + a * w, Y = y + b * h, f = g.createRadialGradient(X, Y, 0, X, Y, r); f.addColorStop(0, 'rgba(' + c + ',.30)'); f.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = f; g.fillRect(X - r, Y - r, r * 2, r * 2); } }
     }, { repeat: true }));
     const proj = []; for (let i = 0; i < NP; i++) proj.push(new T.Vector4(0, 31, 0, 0));
-    const U = { uGrain: { value: grain }, uTaches: { value: taches }, uPlateau: { value: 0 }, uMoy: { value: moyenne }, uT: { value: new T.Vector4(L, D, W, o.ZW) }, uZF: { value: o.ZF }, uProj: { value: proj }, uLustre: { value: 0 }, uBord: { value: new T.Vector2(W / 2 + o.MX, L / 2 + o.MZ) } };
+    const U = { uGrain: { value: grain }, uTaches: { value: taches }, uPlateau: { value: 0 }, uMoy: { value: moyenne }, uT: { value: new T.Vector4(L, D, W, o.ZW) }, uZF: { value: o.ZF }, uProj: { value: proj }, uLustre: { value: 0 }, uTravers: { value: 0 }, uBord: { value: new T.Vector2(W / 2 + o.MX, L / 2 + o.MZ) } };
     const lin = h => { const c = new T.Color(h); return 'vec3(' + [c.r, c.g, c.b].map(v => v.toFixed(4)).join(',') + ')'; };
     const COMMUN = `
-      uniform float uPlateau, uZF, uLustre; uniform vec4 uT; uniform vec4 uProj[${NP}]; uniform vec2 uBord;
+      uniform float uPlateau, uZF, uLustre, uTravers; uniform vec4 uT; uniform vec4 uProj[${NP}]; uniform vec2 uBord;
       vec3 gazon(vec2 p, float d, float t, float cote) { // tonte en damier (il suit les cases) ; au cinéma, des bandes dont le contraste dépend du regard
         float b = t * (1. - uPlateau), f = (p.y + uT.x * .5) / uT.y; f = mix(f * 2. + b * .55, f + step(p.x, 0.), uPlateau);
         float k = smoothstep(.48, .52, abs(fract(f * .5 + .25) * 2. - 1.) + b * .12); k = mix(.5 + (k - .5) * mix(.45, .95, cote), k, uPlateau);
@@ -85,6 +85,8 @@
         float pa = (1. - smoothstep(1.25 - fl, 1.25 + fl, y)) * smoothstep(-.1, .5, y); float fr = .07 + .93 * pow(1. - min(v.y, 1.), 3.); // plus le regard rase l'herbe, plus elle brille
         return vec3(min(s, 1.4), pa * (1. - ro), pa * ro) * fr * uLustre;
       }
+      // contre-jour : la lampe est derrière le brin, sa lumière le traverse. v vers l'oeil
+      float travers(vec3 P, vec3 v) { float s = 0.; for (int i = 0; i < ${NP}; i++) s += uProj[i].w * smoothstep(.25, .85, dot(-v, normalize(uProj[i].xyz - P))); return min(s * .8, 1.) * uTravers; }
       const vec3 cLampe = ${lin('#ffe2ae')}, cBleu = ${lin('#3f78ff')}, cRouge = ${lin('#ff3a34')};`;
     const ENTETE = 'varying vec3 vSol; varying vec2 vBord; uniform sampler2D uGrain, uTaches; uniform float uMoy;\n' + COMMUN + `
       float usure(vec2 p, float n) { // herbe fatiguée : devant les buts, au point de penalty, au rond central
@@ -136,7 +138,7 @@
     const centre = new T.Vector2(), devant = new T.Vector3();
     const tm = new T.ShaderMaterial({
       uniforms: Object.assign({ uTouffes: { value: tt }, uCentre: { value: centre } }, U), side: T.DoubleSide,
-      vertexShader: `attribute vec3 aPlace; uniform vec2 uCentre; varying vec2 vUv; varying vec3 vC, vLu; varying float vF; ${COMMUN}
+      vertexShader: `attribute vec3 aPlace; uniform vec2 uCentre; varying vec2 vUv; varying vec3 vC, vLu; varying float vF, vTr; ${COMMUN}
         void main() {
           vec2 p = uCentre + mod(aPlace.xy - uCentre, ${B.toFixed(1)}) - ${(B / 2).toFixed(1)}; vec3 P = vec3(p.x, 0., p.y); float d = distance(cameraPosition, P), r = fract(aPlace.z * 37.7);
           float k = smoothstep(17., 9., d) * smoothstep(.6, 4., d) * (.55 + .6 * r);
@@ -146,15 +148,15 @@
           vec3 b = gazon(p, d, 0., abs(v.y)) * (.85 + .35 * r); vec2 a = abs(p); // dans les zones peintes, l'herbe est peinte aussi
           if (a.x < uT.z * .5 && a.y < uT.x * .5 && a.y > uT.x * .5 - uZF * uT.y) b = mix(b, ${lin('#c79a1e')}, .34);
           if (a.x < uT.w * .5 && a.y < uT.x * .5 && a.y > uT.x * .5 - uT.y) b = ${lin('#b00f17')};
-          vC = b; vF = smoothstep(4., 12., d); vLu = vec3(0.);
+          vC = b; vF = smoothstep(4., 12., d); vLu = vec3(0.); vTr = uTravers > .01 ? travers(P, normalize(cameraPosition - P)) * (.6 + .6 * r) : 0.;
           if (uLustre > .01) { vec3 lb = lustre(P, normalize(cameraPosition - P), (r - .5) * .10); vLu = (cLampe * lb.x * 1.5 + cBleu * lb.y * .6 + cRouge * lb.z * .6) * (.15 + 2.4 * b); }
           gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.);
         }`,
-      fragmentShader: `varying vec2 vUv; varying vec3 vC, vLu; varying float vF; uniform sampler2D uTouffes; ${COMMUN}
+      fragmentShader: `varying vec2 vUv; varying vec3 vC, vLu; varying float vF, vTr; uniform sampler2D uTouffes; ${COMMUN}
         void main() {
           vec4 c = texture2D(uTouffes, vUv); if (c.a < .5) discard;
           float t = .10 + c.r * (.55 + .40 * smoothstep(0., .6, vUv.y)); gl_FragColor = vec4(tons(vC, mix(t, .38 + .26 * c.r, vF)) // au loin, les touffes se fondent dans le sol
-            + vLu * smoothstep(.3, .9, c.r), 1.);
+            + vLu * smoothstep(.3, .9, c.r) + vC * vec3(4.6, 3.6, .9) * vTr * smoothstep(.15, .95, vUv.y) * smoothstep(.12, .6, c.r), 1.); // la pointe du brin s'allume, le trait d'encre reste
           #include <colorspace_fragment>
         }`
     });
@@ -167,7 +169,7 @@
       projecteurs(liste) { lampes.length = ordre.length = 0; (liste || []).forEach(l => { const e = { l: l, w: 0 }; lampes.push(e); ordre.push(e); }); },
       maj(cam, plateau) {
         U.uPlateau.value = plateau; cam.getWorldDirection(devant); devant.y = 0; if (devant.lengthSq() > 1e-6) devant.normalize(); centre.set(cam.position.x + devant.x * 8.5, cam.position.z + devant.z * 8.5);
-        const on = lampes.length > 0 && niv < 2 && plateau < 1; U.uLustre.value = on ? 1 - plateau : 0; if (!on) return;
+        const on = lampes.length > 0 && niv < 2 && plateau < 1; U.uLustre.value = U.uTravers.value = on ? 1 - plateau : 0; if (!on) return;
         lampes.forEach(e => { const x = e.l.x - cam.position.x, z = e.l.z - cam.position.z; e.w = (x * devant.x + z * devant.z) / (Math.hypot(x, z) || 1); }); // 1 : droit devant
         ordre.sort((a, b) => b.w - a.w); const reste = Math.max(.15, ordre[NP] ? ordre[NP].w : 0); // la septième compte pour zéro : aucune traînée n'apparaît d'un coup
         for (let i = 0; i < NP; i++) { const e = ordre[i]; if (e) proj[i].set(e.l.x, e.l.y, e.l.z, Math.max(0, Math.min(1, (e.w - reste) * 7))); else proj[i].w = 0; }

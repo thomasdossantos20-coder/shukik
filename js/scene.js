@@ -636,6 +636,49 @@
       if (on || shM.visible) shM.instanceMatrix.needsUpdate = true; shM.visible = on;
     }
 
+    /* ---- contact et projections : ce qui touche l'herbe l'assombrit ; ce qui la frappe ou y glisse soulève des brins, de la terre et de l'eau ---- */
+    const NK = 56, kM = new T.InstancedMesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x041206, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), NK);
+    kM.geometry.setAttribute('aForce', new T.InstancedBufferAttribute(new Float32Array(NK), 1)); kM.frustumCulled = false; kM.visible = false; kM.renderOrder = 3; scene.add(kM);
+    kM.material.onBeforeCompile = s => { // tache au bord rongé par les brins, pleine au centre
+      s.vertexShader = 'attribute float aForce; varying float vFo; varying vec2 vTa, vSo;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFo = aForce; vTa = position.xz; vSo = (modelMatrix * instanceMatrix * vec4(position, 1.)).xz;');
+      s.fragmentShader = 'varying float vFo; varying vec2 vTa, vSo;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+        float br = sin(vSo.x * 61. + sin(vSo.y * 23.) * 1.7) * .5 + sin(vSo.x * 37. - vSo.y * 19.) * .5, ra = length(vTa) + br * .10;
+        diffuseColor.a = vFo * (.62 * smoothstep(.62, .42, ra) + .30 * smoothstep(1., .25, ra)); if (diffuseColor.a < .01) discard;`);
+    };
+    const NM = 64, NG = 90, mottes = [], gouttes = [], lot = (n, geo, l, cols) => { const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }), n); m.frustumCulled = false; m.visible = false; scene.add(m); for (let i = 0; i < n; i++) { l.push({ p: v3(), v: v3(), r: 0, w: 0, l: 0, m: 1, k: 1 }); m.setColorAt(i, _col.set(cols[i % cols.length])); } return m; };
+    const moM = lot(NM, new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-.022, 0, 0, .020, .01, 0, .012, .15, .03, -.030, -.02, .02, .034, -.01, -.02, .004, .05, .02], 3)), mottes, ['#3f8f22', '#2c6a16', '#3a2a16', '#6fb52e', '#1d4510', '#4a3519']);
+    const goM = lot(NG, new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-.014, 0, 0, .014, 0, 0, 0, .16, 0, -.014, 0, 0, 0, -.03, 0, .014, 0, 0], 3)), gouttes, ['#dcefff', '#9cc8f5', '#ffe9c0', '#c4def8']);
+    const seme = (l, n, at, d, ouvre, sp, vie) => { for (let i = 0, c = 0; i < l.length && c < n; i++) { const f = l[i]; if (f.l > 0) continue; f.p.copy(at); f.p.x += rnd(-.12, .12); f.p.z += rnd(-.12, .12); f.p.y = Math.max(.03, at.y); f.v.set(d.x + rnd(-ouvre, ouvre), d.y * rnd(.5, 1.25), d.z + rnd(-ouvre, ouvre)).multiplyScalar(sp * rnd(.45, 1)); f.r = rnd(0, 6); f.w = rnd(-16, 16); f.k = rnd(1, 2.1); f.l = f.m = vie * rnd(.7, 1.2); c++; } };
+    function gerbe(at, d, n, sp) { if (RM || quality > 2) return; const q = quality > 1 ? .5 : 1; seme(mottes, Math.ceil(n * .8 * q), at, d, .45, sp, .75); seme(gouttes, Math.ceil(n * 1.4 * q), at, d, .7, sp * 1.15, .5); }
+    const OS = [['anR', .17, .30, .19, .30, .10], ['anL', .17, .30, .19, .30, .10], ['knR', .20, .35, .24, .28, 0], ['knL', .20, .35, .24, .28, 0], ['chest', .34, .55, .46, .62, 0]]; // os, hauteur au repos, hauteur où l'ombre s'éteint, demi-largeur, demi-longueur, avance
+    function contacts(dt) { // pieds, genoux, buste, balle : au cinéma seulement, le plateau reste net
+      let n = 0; const on = view !== 'board' && dt < .2, F = kM.geometry.attributes.aForce, pose = (x, z, l, L0, yaw, f) => { if (n >= NK || f < .03) return; _m.compose(_a.set(x, .012, z), _q.setFromAxisAngle(_b.set(0, 1, 0), yaw), _c.set(l, 1, L0)); kM.setMatrixAt(n, _m); F.array[n++] = f; };
+      if (on) {
+        for (let i = 0; i < chars.length; i++) {
+          const c = chars[i]; if (!c.vis) { c.tc = null; continue; } c.g.updateMatrixWorld(true); const t = c.tc || (c.tc = OS.map(() => ({ x: 0, z: 0, f: -1 }))), fx0 = Math.sin(c.yaw), fz0 = Math.cos(c.yaw);
+          const vx = dt > 0 && c.px != null ? (c.x - c.px) / dt : 0, vz = dt > 0 && c.px != null ? (c.z - c.pz) / dt : 0, va = Math.hypot(vx, vz); c.px = c.x; c.pz = c.z;
+          OS.forEach((o, j) => {
+            const e = t[j], m = c.b[o[0]].matrixWorld.elements, x = m[12], y = m[13], z = m[14], f = clamp(1 - (y - o[1]) / o[2], 0, 1); pose(x + fx0 * o[5], z + fz0 * o[5], o[3], o[4], c.yaw, f * (j < 2 ? 1 : .8));
+            if (dt > 0 && va > 2.2 && va < 30 && e.f >= 0) { // appui de course, ou partie du corps qui glisse
+              _b.set(x, .04, z); if (j < 2 && f > .8 && e.f <= .8) gerbe(_b, _c.set(-vx / va * .35, .8, -vz / va * .35), 4, 1.8 + va * .25); else if (j > 1 && f > .7 && Math.random() < dt * va * 6) gerbe(_b, _c.set(vx / va * .5, .75, vz / va * .5), 4, 2.2 + va * .4);
+            } e.f = f;
+          });
+        }
+        if (ball.vis) { const h = ball.pos.y - ball.r; pose(ball.pos.x, ball.pos.z, ball.r * (.72 + h * .3), ball.r * (.72 + h * .3), 0, clamp(1 - h / 1.1, 0, 1)); }
+      }
+      kM.visible = n > 0; kM.count = n; if (n) { kM.instanceMatrix.needsUpdate = true; F.needsUpdate = true; }
+    }
+    function projections(dt) {
+      [[mottes, moM, 11, 0], [gouttes, goM, 9.5, 1]].forEach(([l, m, g, eau]) => {
+        let on = false; for (let i = 0; i < l.length; i++) {
+          const f = l[i]; if (f.l <= 0) { _m.makeScale(0, 0, 0); m.setMatrixAt(i, _m); continue; } on = true; f.l -= dt; f.v.y -= g * dt; f.p.addScaledVector(f.v, dt);
+          if (f.p.y < .02) { if (eau) f.l = 0; else { f.p.y = .02; f.v.multiplyScalar(.25); f.v.y = Math.abs(f.v.y); f.w *= .3; } } f.r += f.w * dt;
+          const k = Math.min(1, f.l / f.m * 3) * f.k * smooth(clamp((f.p.distanceTo(cam.position) - 1.6) / 2.6, 0, 1)); if (eau) { const v = f.v.length(); _q.setFromUnitVectors(_a.set(0, 1, 0), _b.copy(f.v).multiplyScalar(1 / Math.max(.01, v))); _c.set(k, k * clamp(v * .28, .4, 1.8), k); } else { _q.setFromEuler(_e.set(f.r, f.r * .7, f.r * 1.3)); _c.setScalar(k); }
+          _m.compose(f.p, _q, _c); m.setMatrixAt(i, _m);
+        } if (on || m.visible) m.instanceMatrix.needsUpdate = true; m.visible = on;
+      });
+    }
+
     /* ---- effectifs ---- */
     const av = (genre, peau, coupe, teinte, regard, yeux, o) => Object.assign({ genre: genre, peau: peau, trait: '', coupe: coupe, teinte: teinte, regard: regard, yeux: yeux, acc: [], num: 10 }, o);
     const teams = [ // le premier de chaque équipe prend l'allure de l'avatar choisi, voir joueurs()
@@ -884,7 +927,7 @@
       await cx.T((d1 || .40) * DUR, (e, k) => { F.put(st, x0, lerp(z0, z1 + .55, k), Math.PI + .12 * (1 - k)); const r = runPose(ph0 + k * 8.2, { sp: 16 }); setPose(st, k < .72 ? r : mix(r, POSE.wind, smooth((k - .72) / .28))); });
       await cx.T(.17 * DUR, (e, k) => { F.put(st, x0, lerp(z1 + .55, z1, k), Math.PI); setPose(st, k < .35 ? POSE.wind : mix(POSE.wind, POSE.strike, inC((k - .35) / .65))); });
       cue('frappe'); const b = ball.pos.clone(); flash(.5, .11); pow(b, .26, .20); radial(() => ball.pos, .34, { ink: true, inner: .26, n: 95 }); bump(.32);
-      burst(b, F.dir(0, .5, .5), 26, ['#ffffff', C.noir, '#2c7416', '#58b532'], 9);
+      burst(b, F.dir(0, .5, .5), 26, ['#ffffff', C.noir, '#2c7416', '#58b532'], 9); gerbe(b, F.dir(0, .8, -.5), 26, 5.5);
       if (s.kind === 'freekick') s.d.forEach(c => { c.loop = null; cx.T(.45, (e, k) => { setPose(c, mix(POSE.wall, POSE.wallUp, Math.sin(k * Math.PI))); }); });
       cx.T(.45 * DUR, (e, k) => { setPose(st, clip([[0, POSE.strike], [.3, POSE.follow], [.55, POSE.follow], [1, POSE.settle]], k)); st.y = Math.sin(Math.min(1, k * 1.4) * Math.PI) * .16; });
     }
@@ -900,7 +943,7 @@
     const suivre = (st, q0) => { setPose(st, clip([[0, POSE.strike], [.3, POSE.follow], [.55, POSE.follow], [1, POSE.settle]], q0)); st.y = Math.sin(Math.min(1, q0 * 1.4) * Math.PI) * .16; };
     function impact(s, but) { // la frappe claque
       const F = s.F; s.impact = but.clone(); ball.pos.copy(but);
-      cue('frappe'); flash(.6, .12); pow(but.clone(), .22, .17); radial(() => but, .4, { ink: true, inner: .24, n: 95 }); bump(.45); burst(but.clone(), F.dir(0, .4, .4), 26, ['#ffffff', C.noir, '#ffdc55', '#fff'], 9);
+      cue('frappe'); flash(.6, .12); pow(but.clone(), .22, .17); radial(() => but, .4, { ink: true, inner: .24, n: 95 }); bump(.45); burst(but.clone(), F.dir(0, .4, .4), 26, ['#ffffff', C.noir, '#ffdc55', '#fff'], 9); if (but.y < .8) gerbe(_c.set(but.x, .05, but.z).clone(), F.dir(0, .8, -.5), 26, 5.5);
     }
     // la balle laisse des étincelles derrière elle
     const comete = (cx, d, n) => cx.T(d, () => burst(ball.pos.clone(), v3(0, .2, 0), n || 1, ['#ffffff', '#ffc24a', '#ff7a1e'], 2.4));
@@ -1080,7 +1123,7 @@
           else if (k < t2) { const j = (k - t1) / (t2 - t1); st.air = true; st.y = Math.sin(j * Math.PI) * 1.05; tour = smooth(j) * TAU; setPose(st, j < .55 ? mix(POSE.crouch, POSE.saut, outC(Math.min(1, j * 3))) : mix(POSE.saut, POSE.siuBas, smooth((j - .55) / .45))); }
           else {
             const j = clamp((k - t2) / .13, 0, 1); st.air = false; st.y = 0; setPose(st, mix(POSE.siuBas, POSE.siu, outC(j)));
-            if (!pose) { pose = true; cue('siu'); bump(.42); flash(.45, .12); radial(() => _c.set(st.x, 1.5, st.z), .9, { inner: .44, a: .8, n: 80 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 22, ['#58b532', '#2c7416', '#fff'], 5); confetti(F.v(x + vx * d, 5, z + vz * d), 50, 4, 6); }
+            if (!pose) { pose = true; cue('siu'); bump(.42); flash(.45, .12); radial(() => _c.set(st.x, 1.5, st.z), .9, { inner: .44, a: .8, n: 80 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 22, ['#58b532', '#2c7416', '#fff'], 5); gerbe(_c.set(st.x, .05, st.z).clone(), _b.set(0, .9, 0).clone(), 24, 4); confetti(F.v(x + vx * d, 5, z + vz * d), 50, 4, 6); }
           }
           F.put(st, x + vx * d, z + vz * d, yaw + tour);
         });
@@ -1091,7 +1134,7 @@
           const g = Math.min(1, k / .34), j = clamp((k - .34) / .40, 0, 1), d = 2.4 * g - .9 * j; F.put(st, x + vx * d, z + vz * d, yaw);
           if (k < .34) setPose(st, mix(runPose(k * 22), POSE.crouch, smooth(clamp((g - .6) / .4, 0, 1))));
           else if (j < 1) { st.air = true; st.y = Math.sin(j * Math.PI) * 1.55; setPose(st, j < .2 ? mix(POSE.crouch, POSE.groupe, j / .2) : j < .72 ? POSE.groupe : mix(POSE.groupe, POSE.siuBas, (j - .72) / .28)); st.pose[1] -= 360 * smooth(j); }
-          else { st.air = false; st.y = 0; setPose(st, mix(POSE.siuBas, POSE.vee, outC(clamp((k - .74) / .14, 0, 1)))); if (!pose) { pose = true; bump(.34); flash(.35, .10); radial(() => _c.set(st.x, 1.5, st.z), .7, { inner: .44, a: .8, n: 70 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 20, ['#58b532', '#2c7416', '#fff'], 5); } }
+          else { st.air = false; st.y = 0; setPose(st, mix(POSE.siuBas, POSE.vee, outC(clamp((k - .74) / .14, 0, 1)))); if (!pose) { pose = true; bump(.34); flash(.35, .10); radial(() => _c.set(st.x, 1.5, st.z), .7, { inner: .44, a: .8, n: 70 }); burst(_c.set(st.x, .1, st.z).clone(), F.dir(0, 1, 0), 20, ['#58b532', '#2c7416', '#fff'], 5); gerbe(_c.set(st.x, .05, st.z).clone(), _b.set(0, .9, 0).clone(), 24, 4); } }
         }); st.y = 0; st.air = false;
       }
       else if (v === 5) { // plongeon et glissade sur le ventre, bras en avion
@@ -1119,7 +1162,7 @@
       else ball.follow = out => { hands(gk, out); out.add(_a.set(0, -.02, 0)); };
       await cx.wait(.16 * DUR);
       await cx.T(.40 * DUR, (e, k) => { gk.pose[3] = -sd * lerp(box ? 48 : 72, 84, k); gk.y = lerp(H * .92, -.98, e); F.put(gk, gx0 + sd * (far + .55 * k), 1.0, -sd * .12); }, inC);
-      bump(.16); burst(_c.set(gk.x, .1, gk.z).clone(), F.dir(0, 1, 0), 12, ['#58b532', '#2c7416', C.noir], 4);
+      bump(.16); burst(_c.set(gk.x, .1, gk.z).clone(), F.dir(0, 1, 0), 12, ['#58b532', '#2c7416', C.noir], 4); gerbe(_c.set(gk.x, .05, gk.z).clone(), _b.set(0, .8, 0).clone(), 18, 3.5);
       const p0 = Array.from(gk.pose);
       await cx.T(.46 * DUR, (e, k) => { setPose(gk, mix(p0, POSE.hold, e)); gk.pose[3] = lerp(p0[3], 0, e); gk.y = lerp(-.98, 0, e); if (k > .5) { gk.air = false; gk.y = 0; } }, smooth);
       gk.loop = loopOf(() => POSE.hold);
@@ -1375,10 +1418,10 @@
       goals.forEach((n, p) => { updateNet(n, dt); n.mat.opacity = view === 'board' ? ((p === 1) === (Math.cos(az) > 0) ? (ballInZone(0) || ballInZone(1) ? .14 : .45) : .9) : 1; });
       flags.forEach(f => { const a = f.geo.attributes.position, n = f.geo.attributes.normal, q = f.x; for (let i = 0; i < a.count; i++) { const x = q[i * 3]; const t = clock * 5 - x * 5 + f.ph, s = Math.sin(t) * .13; a.setXYZ(i, x * .97, q[i * 3 + 1] - x * .10 * (1 - (q[i * 3 + 1] - 1.4)), s * x); n.setXYZ(i, x * .65 * Math.cos(t) - s, 0, 1); } a.needsUpdate = n.needsUpdate = true; });
       if (props.flag.visible) { const a = props.flagGeo.attributes.position, n = props.flagGeo.attributes.normal, q = props.flagRest; for (let i = 0; i < a.count; i++) { const x = q[i * 3], t = clock * 9 - x * 12, s = Math.sin(t) * .28; a.setZ(i, s * x); n.setXYZ(i, x * 3.36 * Math.cos(t) - s, 0, 1); } a.needsUpdate = n.needsUpdate = true; }
-      stepFx(dt); updateParts(dt); updateTargets(); updateCam(dt); updateTrail();
+      stepFx(dt); updateParts(dt); contacts(dt); projections(dt); updateTargets(); updateCam(dt); updateTrail();
       if (view === 'board') shadowBox(0, 0, Math.hypot(W, L) / 2 + 1); else shadowBox(focus.x, focus.z, focusR);
     }
-    function image(dt, infos) { if (rendu) rendu.dessiner(dt, infos || { plateau: view === 'board' ? 1 : 0 }); else renderer.render(scene, cam); }
+    function image(dt, infos) { if (rendu) rendu.dessiner(dt, infos || { plateau: view === 'board' ? 1 : 0, sujet: Math.min(cam.position.distanceTo(cur.t), ball.vis ? cam.position.distanceTo(ball.pos) : 1e3), tremble: shake }); else renderer.render(scene, cam); }
     function draw(dt) { image(dt); drawFx(); }
     function loop(now) {
       raf = 0; if (mode === 'off' || lost || gele || manual || document.hidden) return; raf = requestAnimationFrame(loop);
@@ -1400,7 +1443,7 @@
     const api3 = {
       kind: '3d', el: el,
       setMode(m) { if (m === mode) { start(); return; } const was = mode; mode = m; resize(); if (m === 'off') { if (cxCur) cxCur.flush(); if (raf) cancelAnimationFrame(raf); raf = 0; return; } if (m === 'menu') { abort(); clearTargets(); fx.length = 0; menuStart(); } else if (m === 'match') { if (view === 'menu' || was === 'menu') { ballToCell(); goBoard(RM ? 0 : 1.2); } } start(); },
-      reset(b) { buts = 0; abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
+      reset(b) { buts = 0; abort(); clearTargets(); fx.length = 0; shake = 0; zoom = 0; celeb = null; shot = null; hold = null; conf.forEach(c => { c.l = 0; }); shards.concat(mottes, gouttes).forEach(c => { c.l = 0; }); trail.pts.length = 0; goals.forEach(n => { if (n.live) { n.t = 9; updateNet(n, 0); } }); bcell = b ? { row: b.row, lane: b.lane } : { row: 0, lane: 0 }; ball.follow = null; if (mode === 'menu') return; goBoard(0); ballToCell(); try { step(0); } catch (e) { } },
       setView(p) { p = p ? 1 : 0; if (p === view0) return Promise.resolve(); view0 = p; tm.forEach(g => { g.chev.rotation.y = p ? Math.PI : 0; }); const b = p ? Math.PI : 0, d = RM ? .01 : .85; if (view !== 'board' || asleep()) { az = b; azA = null; return Promise.resolve(); } azA = { t: 0, d: d, a: az, b: b }; return new Promise(r => S.FX.minuterie(r, d * 1000 / speed)); },
       geler(b) { if (gele === !!b) return; gele = !!b; if (gele) { if (raf) cancelAnimationFrame(raf); raf = 0; } else { last = lastReal = performance.now(); start(); } }, // pause : l'image reste où elle est
       setInsets(i) { insets = { top: Math.max(0, i && i.top || 0), bottom: Math.max(0, i && i.bottom || 0) }; fit = null; resize(); },

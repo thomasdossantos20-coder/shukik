@@ -535,6 +535,7 @@
     /* ---- tribunes (js/stade.js) et public (js/public.js) ---- */
     const publicStade = S.Public ? S.Public.creer(T, { aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }) : null;
     const stade = S.Stade ? S.Stade.creer(T, { Geo: Geo, cv: cv, FT: FT, seeded: seeded, W: W, L: L, MX: MX, MZ: MZ, scene: scene, publicStade: publicStade }) : null, stands = stade ? stade.stands : [];
+    if (stade) pelouse.projecteurs(stade.projecteurs); // l'herbe mouillée renvoie les lampes du toit
     let excite = 0, exciteTo = 0, heureux = -1; // heureux : le camp qui fête (l'autre est déçu), -1 = tout le stade
     const joie = [0, 0], peine = [0, 0]; let lumPublic = 1; // sur le plateau, le public s'assombrit pour laisser la vedette au jeu
     function humeurs(dt) {

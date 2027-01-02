@@ -82,7 +82,7 @@
     };
     // ce qui éclaire. Le plateau baisse les panneaux par uLum, jamais par material.color : celle-ci appartient à rendu.js
     const uLum = { value: 1 }, mPanneau = new T.MeshBasicMaterial({ map: tex }), mLampe = new T.MeshBasicMaterial({ color: '#fff3da' }), mTube = new T.MeshBasicMaterial({ color: '#ffdca0' });
-    mPanneau.userData.eclat = 1.8; mLampe.userData.eclat = 8; mTube.userData.eclat = 2.5;
+    mPanneau.userData.eclat = 1.8; mLampe.userData.eclat = 4.5; mTube.userData.eclat = 2.5;
     mPanneau.onBeforeCompile = s => { s.uniforms.uLum = uLum; s.fragmentShader = 'uniform float uLum;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uLum;'); };
     const V = (n, k) => 1 - (B[n][0] + B[n][1] * (1 - k)) / 1024; // k : 0 bas de la bande, 1 haut
     // halo rond et grande étoile à huit branches

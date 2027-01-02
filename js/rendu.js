@@ -29,7 +29,7 @@
 
   // réglages : [plateau, cinéma]
   const REGLE = {
-    expo: [.97, .98], contraste: [.22, .50], vert: [.55, 1], ombres: [.35, 1], ambre: [.3, 1],
+    expo: [.97, .98], contraste: [.22, .50], vert: [.15, .28], ombres: [.35, 1], ambre: [.3, 1],
     vignette: [.10, .34], grain: [0, .024], halo: [0, 1], faisceaux: [0, 1], trainee: [0, 1]
   };
 

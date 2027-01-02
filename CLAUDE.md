@@ -3,7 +3,7 @@
 Jeu de cartes de football, site statique (HTML, CSS, JavaScript, Three.js r160), sans étape de construction. Lire README.md, puis l'en-tête du fichier à modifier.
 
 ## Travailler avec le propriétaire du jeu
-- Français simple, réponses courtes, aucun jargon : il ne code pas.
+- Français simple, réponses courtes, aucun jargon, aucune connaissance du code supposée.
 - Montrer une capture avant et une capture après. Dire ce qui a été testé et ce qui ne l'a pas été.
 - **Rien n'est publié (commit sur main, fusion, déploiement) sans son « ok, publie ».**
 - Ne supprimer ni mode, ni règle, ni animation sans lui demander. Pas plus d'une seconde ajoutée par action.
